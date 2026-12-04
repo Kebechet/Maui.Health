@@ -159,7 +159,7 @@ public partial class HealthService : IHealthService
         var key = Guid.NewGuid().ToString();
         var requestPermissionActivityContract = PermissionController.CreateRequestPermissionResultContract();
         // No cancellation: the screen cannot be withdrawn, so the request waits for the user's answer.
-        var callback = new AndroidActivityResultCallback<ISet?>(CancellationToken.None);
+        var callback = new AndroidActivityResultCallback<ISet>(CancellationToken.None);
         var screenTracker = new PermissionScreenTracker(PermissionScreenTracker.AnswerGracePeriod);
         var permissionScreenObserver = new PermissionScreenObserver(activity, screenTracker);
 

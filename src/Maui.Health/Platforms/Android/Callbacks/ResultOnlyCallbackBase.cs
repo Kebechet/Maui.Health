@@ -19,4 +19,9 @@ internal abstract class ResultOnlyCallbackBase<TResult> : Java.Lang.Object
     {
         _taskCompletionSource.TrySetResult(result);
     }
+
+    protected void ReportFailure(Exception exception)
+    {
+        _taskCompletionSource.TrySetException(exception);
+    }
 }
