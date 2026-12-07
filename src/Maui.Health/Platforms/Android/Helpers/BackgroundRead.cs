@@ -25,7 +25,7 @@ internal static class BackgroundRead
     /// <c>BuildVersionCodes.UpsideDownCake</c>, which is itself marked as available only from Android 14 and so
     /// cannot guard a check for it (CA1416).
     /// </summary>
-    private const int SystemHealthConnectApiLevel = 34;
+    internal const int SystemHealthConnectApiLevel = 34;
 
     /// <summary>
     /// True when Health Connect refused or limited the read that threw <paramref name="exception"/> because the app

@@ -149,7 +149,8 @@ public interface IHealthService
     /// <list type="bullet">
     /// <item><description><b>Android</b> (Health Connect): a true in-place update via
     /// <c>updateRecords</c>. The record ID is preserved; on success
-    /// <see cref="UpdateHealthDataResult.RecordId"/> equals <paramref name="recordId"/>.</description></item>
+    /// <see cref="UpdateHealthDataResult.RecordId"/> equals <paramref name="recordId"/>. Only a heart rate
+    /// record on Android 13 and lower gets a new ID, because its update replaces the record.</description></item>
     /// <item><description><b>iOS</b> (HealthKit): atomic replacement via
     /// <c>HKMetadataKeySyncIdentifier</c> + <c>HKMetadataKeySyncVersion</c>. A new sample is written
     /// carrying the existing record's sync identifier with a bumped version; HealthKit swaps it in

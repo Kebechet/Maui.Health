@@ -149,7 +149,7 @@
                         <div class="metric-detail-row">
                             <div class="metric-detail-info">
                                 <span class="latest-record-id">@r.Id[..Math.Min(8, r.Id.Length)]...</span>
-                                <span class="latest-record-detail">@r.BeatsPerMinute.ToString("F0") BPM &middot; @r.Timestamp.LocalDateTime.ToString("g")</span>
+                                <span class="latest-record-detail">@string.Join(", ", r.Samples.Select(x => x.BeatsPerMinute.ToString("F0"))) BPM &middot; @r.Timestamp.LocalDateTime.ToString("g")</span>
                                 <span class="latest-record-detail">Origin: @r.DataOrigin</span>
                             </div>
                             <button class="action-btn sm primary" @onclick:stopPropagation="true" @onclick="() => UseRecordIdAndSwitch(r.Id, TypeHeartRate)">Use</button>

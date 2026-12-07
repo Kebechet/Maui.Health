@@ -43,7 +43,7 @@ Feel free to contribute ❤️
 | **Hydration** | ✅ HydrationRecord | ✅ DietaryWater | ❌ N/A |
 | **VO2 Max** | ✅ Vo2MaxRecord | ✅ VO2Max | ✅ [`Vo2MaxDto`](src/Maui.Health/Models/Metrics/Vo2MaxDto.cs) |
 | **Resting Heart Rate** | ✅ RestingHeartRateRecord | ✅ RestingHeartRate | ❌ N/A |
-| **Heart Rate Variability** | ✅ HeartRateVariabilityRmssdRecord | ✅ HeartRateVariabilitySdnn | ❌ N/A |
+| **Heart Rate Variability** | ✅ HeartRateVariabilityRmssdRecord | ✅ HeartRateVariabilitySdnn (another statistic, not comparable) | ❌ N/A |
 | **Blood Pressure** | ✅ BloodPressureRecord | ✅ Split into Systolic/Diastolic | 🚧 WIP (commented out) |
 
 ## Kebechet.Types.Health
@@ -519,6 +519,7 @@ public async Task DetectDuplicateWorkouts()
 
 Upgrading to a new major version? Every migration has a guide of its own:
 
+- [7.x to 8.0](migrations/7-to-8.md)
 - [6.x to 7.0](migrations/6-to-7.md)
 
 ## Testing Tips

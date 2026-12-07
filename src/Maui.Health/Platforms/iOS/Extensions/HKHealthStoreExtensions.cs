@@ -1,6 +1,7 @@
 using Foundation;
 using HealthKit;
 using Kebechet.Types.Health.Models.Metrics;
+using Maui.Health.Platforms.iOS.Helpers;
 
 namespace Maui.Health.Platforms.iOS.Extensions;
 
@@ -52,6 +53,96 @@ internal static class HKHealthStoreExtensions
 
         using var ct = cancellationToken.Register(() => tcs.TrySetCanceled());
         return await tcs.Task;
+    }
+
+    /// <summary>
+    /// Saves the values as one series sample. HealthKit builds such a sample, and saves it, only through a series
+    /// builder, so it cannot go into a <see cref="SaveAll"/> with other samples.
+    /// https://developer.apple.com/documentation/healthkit/hkquantityseriessamplebuilder
+    /// </summary>
+    /// <returns>The saved sample, or null when HealthKit refused it.</returns>
+    internal static async Task<HKQuantitySample?> SaveSeries(
+        this HKHealthStore healthStore,
+        HKQuantityType quantityType,
+        IReadOnlyList<HKQuantityValue> values,
+        NSDictionary metadata,
+        CancellationToken cancellationToken = default)
+    {
+        using var builder = new HKQuantitySeriesSampleBuilder(healthStore, quantityType, values[0].Date, device: null);
+
+        foreach (var value in values)
+        {
+            var isInserted = builder.Insert(value.Quantity, value.Date, out _);
+            if (!isInserted)
+            {
+                builder.Discard();
+                return null;
+            }
+        }
+
+        var tcs = new TaskCompletionSource<HKQuantitySample?>();
+        builder.FinishSeries(metadata, endDate: null, (samples, _) => tcs.TrySetResult(samples?.FirstOrDefault()));
+
+        using var ct = cancellationToken.Register(() => tcs.TrySetCanceled());
+        return await tcs.Task;
+    }
+
+    /// <summary>
+    /// Reads the values of a sample, oldest first. A sample with a <see cref="HKQuantitySample.Count"/> above 1 holds
+    /// several, and its <see cref="HKQuantitySample.Quantity"/> is only their average or sum.
+    /// https://developer.apple.com/documentation/healthkit/hkquantitysample/quantity
+    /// </summary>
+    internal static async Task<IReadOnlyList<HKQuantityValue>> ReadValues(
+        this HKHealthStore healthStore,
+        HKQuantitySample sample,
+        CancellationToken cancellationToken = default)
+    {
+        if (sample.Count <= 1)
+        {
+            return [new HKQuantityValue(sample.StartDate, sample.Quantity)];
+        }
+
+        var values = new List<HKQuantityValue>();
+        var tcs = new TaskCompletionSource();
+
+        // The constructor that replaces this deprecated one cannot be called from .NET: its binding lacks the
+        // quantitySample parameter of Apple's handler, so `done` and `error` would be read from the wrong arguments.
+        // https://github.com/dotnet/macios/blob/main/src/healthkit.cs (HKQuantitySeriesSampleQueryQuantityHandler)
+        // https://developer.apple.com/documentation/healthkit/hkquantityseriessamplequery/init(quantitytype:predicate:quantityhandler:)
+#pragma warning disable CA1422
+        var query = new HKQuantitySeriesSampleQuery(
+            sample,
+            (_, quantity, date, isDone, error) =>
+            {
+                if (error is not null)
+                {
+                    tcs.TrySetException(new InvalidOperationException(
+                        $"HealthKit series query failed: {error.LocalizedDescription}"));
+                    return;
+                }
+
+                if (quantity is not null && date is not null)
+                {
+                    values.Add(new HKQuantityValue(date, quantity));
+                }
+
+                if (isDone)
+                {
+                    tcs.TrySetResult();
+                }
+            });
+#pragma warning restore CA1422
+
+        using var ct = cancellationToken.Register(() =>
+        {
+            tcs.TrySetCanceled();
+            healthStore.StopQuery(query);
+        });
+
+        healthStore.ExecuteQuery(query);
+        await tcs.Task;
+
+        return values;
     }
 
     /// <summary>

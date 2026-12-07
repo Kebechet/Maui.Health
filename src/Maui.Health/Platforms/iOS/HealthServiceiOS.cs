@@ -290,7 +290,7 @@ public partial class HealthService : IHealthService
                 return await GetCumulativeHealthDataAsync<TDto>(quantityType, predicate, timeRange, healthDataType, cancellationToken);
             }
 
-            var tcs = new TaskCompletionSource<HealthDataReadResult<TDto>>();
+            var tcs = new TaskCompletionSource<(IReadOnlyList<HKQuantitySample> Samples, NSError? Error)>();
 
             // Use HKSampleQuery to get individual records (for non-cumulative types like heart rate, weight)
             var query = new HKSampleQuery(
@@ -298,30 +298,7 @@ public partial class HealthService : IHealthService
                 predicate,
                 _healthRateLimit,
                 [new NSSortDescriptor(HKSample.SortIdentifierStartDate, false)],
-                (sampleQuery, results, error) =>
-                {
-                    if (error != null)
-                    {
-                        tcs.TrySetResult(new HealthDataReadResult<TDto>
-                        {
-                            ErrorException = new InvalidOperationException(
-                                $"HealthKit sample query failed: {error.LocalizedDescription}"),
-                        });
-                        return;
-                    }
-
-                    var dtos = new List<TDto>();
-                    foreach (var sample in results?.OfType<HKQuantitySample>() ?? [])
-                    {
-                        var dto = sample.ToDto<TDto>();
-                        if (dto is not null)
-                        {
-                            dtos.Add(dto);
-                        }
-                    }
-
-                    tcs.TrySetResult(new HealthDataReadResult<TDto> { Records = dtos });
-                }
+                (sampleQuery, results, error) => tcs.TrySetResult(([.. results?.OfType<HKQuantitySample>() ?? []], error))
             );
 
             using var store = new HKHealthStore();
@@ -332,12 +309,28 @@ public partial class HealthService : IHealthService
             });
 
             store.ExecuteQuery(query);
-            var result = await tcs.Task;
-            if (result.IsSuccess)
+            var (samples, queryError) = await tcs.Task;
+            if (queryError is not null)
             {
-                _logger.LogInformation("Found {Count} {DtoName} records", result.Records.Count, typeof(TDto).Name);
+                return new HealthDataReadResult<TDto>
+                {
+                    ErrorException = new InvalidOperationException(
+                        $"HealthKit sample query failed: {queryError.LocalizedDescription}"),
+                };
             }
-            return result;
+
+            var dtos = new List<TDto>();
+            foreach (var sample in samples)
+            {
+                var dto = await sample.ToDto<TDto>(store, cancellationToken);
+                if (dto is not null)
+                {
+                    dtos.Add(dto);
+                }
+            }
+
+            _logger.LogInformation("Found {Count} {DtoName} records", dtos.Count, typeof(TDto).Name);
+            return new HealthDataReadResult<TDto> { Records = dtos };
         }
         catch (Exception ex)
         {
@@ -381,30 +374,66 @@ public partial class HealthService : IHealthService
                 }
             }
 
+            using var healthStore = new HKHealthStore();
             var samples = new List<HKObject>();
-            foreach (var item in items)
+            var plainSamples = new List<HKObject>();
+            var savedSeries = new List<HKObject>();
+            var isEverySampleSaved = false;
+
+            try
             {
-                var sample = item.ToHKObject();
-                if (sample is null)
+                foreach (var item in items)
                 {
-                    _logger.LogWarning("iOS Write: Failed to convert {DtoName} to HKObject", typeof(TDto).Name);
-                    return new WriteHealthDataResult { Error = WriteHealthDataError.DtoConversionFailed };
+                    var seriesValues = item.ToHKSeriesValues();
+                    if (seriesValues.Any())
+                    {
+                        var quantityType = HKQuantityType.Create(MetricDtoExtensions.GetWriteHealthDataType<TDto>().ToHKQuantityTypeIdentifier())!;
+                        var series = await healthStore.SaveSeries(quantityType, seriesValues, HKQuantitySampleExtensions.CreateSyncMetadata(), cancellationToken);
+                        if (series is null)
+                        {
+                            _logger.LogWarning("iOS Write: Failed to save a series of {Count} {DtoName} values", seriesValues.Count, typeof(TDto).Name);
+                            return new WriteHealthDataResult { Error = WriteHealthDataError.PlatformWriteFailed };
+                        }
+
+                        savedSeries.Add(series);
+                        samples.Add(series);
+                        continue;
+                    }
+
+                    var sample = item.ToHKObject();
+                    if (sample is null)
+                    {
+                        _logger.LogWarning("iOS Write: Failed to convert {DtoName} to HKObject", typeof(TDto).Name);
+                        return new WriteHealthDataResult { Error = WriteHealthDataError.DtoConversionFailed };
+                    }
+
+                    plainSamples.Add(sample);
+                    samples.Add(sample);
                 }
 
-                samples.Add(sample);
+                var isOnlySeries = savedSeries.Any() && !plainSamples.Any();
+                isEverySampleSaved = isOnlySeries || await healthStore.SaveAll([.. plainSamples], cancellationToken);
+                if (!isEverySampleSaved)
+                {
+                    _logger.LogWarning("iOS Write: Failed to save {Count} {DtoName} records", samples.Count, typeof(TDto).Name);
+                    return new WriteHealthDataResult { Error = WriteHealthDataError.PlatformWriteFailed };
+                }
             }
-
-            using var healthStore = new HKHealthStore();
-            var success = await healthStore.SaveAll([.. samples], cancellationToken);
-            if (!success)
+            finally
             {
-                _logger.LogWarning("iOS Write: Failed to save {Count} {DtoName} records", samples.Count, typeof(TDto).Name);
-                return new WriteHealthDataResult { Error = WriteHealthDataError.PlatformWriteFailed };
+                // HealthKit saves each series on its own, so a write that fails later has to take the saved ones back.
+                if (!isEverySampleSaved)
+                {
+                    foreach (var series in savedSeries)
+                    {
+                        await healthStore.Delete(series, CancellationToken.None);
+                    }
+                }
             }
 
-            // HKObjects are assigned UUIDs at construction (before SaveAll), so capturing
-            // them post-save carries no extra native round-trip. The ordering of `samples`
-            // mirrors the input `items` list, so RecordIds[i] corresponds to items[i].
+            // HealthKit assigns a plain sample its UUID at construction (before SaveAll) and a series
+            // when it is saved, so capturing them here carries no extra native round-trip. The ordering
+            // of `samples` mirrors the input `items` list, so RecordIds[i] corresponds to items[i].
             var recordIds = samples.Select(x => x.Uuid.ToString()).ToList();
 
             _logger.LogInformation("iOS Write: Successfully wrote {Count} {DtoName} records", samples.Count, typeof(TDto).Name);
@@ -498,19 +527,33 @@ public partial class HealthService : IHealthService
                 return new UpdateHealthDataResult { Error = UpdateHealthDataError.LegacyRecordNotUpdatable };
             }
 
-            var newSample = item.ToHKObjectWithSyncMetadata(syncId, syncVersion.Value + 1);
-            if (newSample is null)
+            HKObject? newSample;
+            bool saved;
+
+            var seriesValues = item.ToHKSeriesValues();
+            if (seriesValues.Any())
             {
-                _logger.LogWarning("iOS Update: Failed to convert {DtoName} to HKObject", typeof(TDto).Name);
-                return new UpdateHealthDataResult { Error = UpdateHealthDataError.DtoConversionFailed };
+                var metadata = HKQuantitySampleExtensions.CreateSyncMetadata(syncId, syncVersion.Value + 1);
+                newSample = await healthStore.SaveSeries(quantityType, seriesValues, metadata, cancellationToken);
+                saved = newSample is not null;
+            }
+            else
+            {
+                newSample = item.ToHKObjectWithSyncMetadata(syncId, syncVersion.Value + 1);
+                if (newSample is null)
+                {
+                    _logger.LogWarning("iOS Update: Failed to convert {DtoName} to HKObject", typeof(TDto).Name);
+                    return new UpdateHealthDataResult { Error = UpdateHealthDataError.DtoConversionFailed };
+                }
+
+                // One atomic SaveAll: HealthKit recognises the reused sync identifier with the bumped
+                // version and replaces the existing sample in place. No delete step, so no data-loss window.
+                saved = await healthStore.SaveAll([newSample], cancellationToken);
             }
 
-            // One atomic SaveAll: HealthKit recognises the reused sync identifier with the bumped
-            // version and replaces the existing sample in place. No delete step, so no data-loss window.
-            var saved = await healthStore.SaveAll([newSample], cancellationToken);
-            if (!saved)
+            if (newSample is null || !saved)
             {
-                _logger.LogError("iOS Update: SaveAll failed for {DtoName} record {RecordId}", typeof(TDto).Name, recordId);
+                _logger.LogError("iOS Update: save failed for {DtoName} record {RecordId}", typeof(TDto).Name, recordId);
                 return new UpdateHealthDataResult { Error = UpdateHealthDataError.UnexpectedException };
             }
 
@@ -578,39 +621,14 @@ public partial class HealthService : IHealthService
             var uuid = new NSUuid(guid.ToString());
             var predicate = HKQuery.GetPredicateForObject(uuid);
 
-            var tcs = new TaskCompletionSource<HealthRecordReadResult<TDto>>();
+            var tcs = new TaskCompletionSource<(HKSample[]? Samples, NSError? Error)>();
 
             var query = new HKSampleQuery(
                 quantityType,
                 predicate,
                 1,
                 null,
-                (_, results, error) =>
-                {
-                    if (error is not null)
-                    {
-                        tcs.TrySetResult(new HealthRecordReadResult<TDto>
-                        {
-                            ErrorException = new InvalidOperationException(
-                                $"HealthKit sample query failed: {error.LocalizedDescription}"),
-                        });
-                        return;
-                    }
-
-                    if (results is null)
-                    {
-                        tcs.TrySetResult(new HealthRecordReadResult<TDto>
-                        {
-                            ErrorException = new InvalidOperationException(
-                                "HealthKit sample query returned null results."),
-                        });
-                        return;
-                    }
-
-                    var sample = results.FirstOrDefault() as HKQuantitySample;
-                    // Null sample = platform confirmed no such record; success with Record=null.
-                    tcs.TrySetResult(new HealthRecordReadResult<TDto> { Record = sample?.ToDto<TDto>() });
-                }
+                (_, results, error) => tcs.TrySetResult((results, error))
             );
 
             using var store = new HKHealthStore();
@@ -621,7 +639,33 @@ public partial class HealthService : IHealthService
             });
 
             store.ExecuteQuery(query);
-            return await tcs.Task;
+            var (samples, queryError) = await tcs.Task;
+            if (queryError is not null)
+            {
+                return new HealthRecordReadResult<TDto>
+                {
+                    ErrorException = new InvalidOperationException(
+                        $"HealthKit sample query failed: {queryError.LocalizedDescription}"),
+                };
+            }
+
+            if (samples is null)
+            {
+                return new HealthRecordReadResult<TDto>
+                {
+                    ErrorException = new InvalidOperationException(
+                        "HealthKit sample query returned null results."),
+                };
+            }
+
+            var sample = samples.FirstOrDefault() as HKQuantitySample;
+            if (sample is null)
+            {
+                // Null sample = platform confirmed no such record; success with Record=null.
+                return new HealthRecordReadResult<TDto>();
+            }
+
+            return new HealthRecordReadResult<TDto> { Record = await sample.ToDto<TDto>(store, cancellationToken) };
         }
         catch (Exception ex)
         {
