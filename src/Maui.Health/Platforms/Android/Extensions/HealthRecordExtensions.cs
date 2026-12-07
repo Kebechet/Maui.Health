@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Diagnostics;
+using Android.Runtime;
 using AndroidX.Health.Connect.Client.Records;
 using AndroidX.Health.Connect.Client.Records.Metadata;
 using AndroidX.Health.Connect.Client.Units;
@@ -186,15 +187,24 @@ internal static class HealthRecordExtensions
             return null;
         }
 
-        var timestamp = heartRateRecord.StartTime.ToDateTimeOffset().RebaseToOffset(heartRateRecord.StartZoneOffset.ToTimeSpan());
+        var startOffset = heartRateRecord.StartZoneOffset.ToTimeSpan();
+        var startTime = heartRateRecord.StartTime.ToDateTimeOffset().RebaseToOffset(startOffset);
+        var endTime = heartRateRecord.EndTime.ToDateTimeOffset().RebaseToOffset(heartRateRecord.EndZoneOffset.ToTimeSpan());
 
-        var beatsPerMinute = 0.0;
-        if (heartRateRecord.Samples.Count > 0)
+        // Each sample and its time are disposed at once. The garbage collector cannot free them while their record is
+        // alive, and Android allows 52,000 such references: reading a day with a value every few seconds reaches it.
+        // https://learn.microsoft.com/en-us/previous-versions/xamarin/android/troubleshooting/troubleshooting
+        var samples = new List<HeartRateSample>();
+        foreach (var nativeSample in heartRateRecord.Samples)
         {
-            var firstSample = heartRateRecord.Samples[0];
-            if (firstSample != null)
+            using (nativeSample)
+            using (var time = nativeSample.Time)
             {
-                beatsPerMinute = firstSample.BeatsPerMinute;
+                samples.Add(new HeartRateSample
+                {
+                    Timestamp = time.ToDateTimeOffset().RebaseToOffset(startOffset),
+                    BeatsPerMinute = nativeSample.BeatsPerMinute
+                });
             }
         }
 
@@ -204,8 +214,10 @@ internal static class HealthRecordExtensions
             DataOrigin = heartRateRecord.Metadata.DataOrigin.PackageName,
             DataSdk = HealthDataSdk.GoogleHealthConnect,
             Device = CreateDeviceDetail(heartRateRecord.Metadata.Device),
-            Timestamp = timestamp,
-            BeatsPerMinute = beatsPerMinute,
+            Timestamp = startTime,
+            Samples = [.. samples.OrderBy(x => x.Timestamp)],
+            StartTime = startTime,
+            EndTime = endTime,
             Unit = Units.BeatsPerMinute
         };
     }
@@ -637,21 +649,6 @@ internal static class HealthRecordExtensions
         );
     }
 
-    public static HeartRateRecord ToHeartRateRecord(this HeartRateDto dto)
-    {
-        var time = dto.Timestamp.ToJavaInstant();
-        var offset = ZoneOffsetExtensions.GetCurrent();
-
-        return new HeartRateRecord(
-            time!,
-            offset,
-            time!,
-            offset,
-            [new(time!, (long)dto.BeatsPerMinute)],
-            Metadata.ManualEntry()
-        );
-    }
-
     public static BodyFatRecord ToBodyFatRecord(this BodyFatDto dto)
     {
         return new BodyFatRecord(
@@ -757,15 +754,23 @@ internal static class HealthRecordExtensions
 
     public static HeartRateRecord ToHeartRateRecord(this HeartRateWriteData dto, string? recordId = null)
     {
-        var time = dto.Timestamp.ToJavaInstant();
         var offset = ZoneOffsetExtensions.GetCurrent();
 
+        // A Java list, so that each sample can be disposed once it is in the list: see ToHeartRateDto.
+        using var samples = new JavaList<HeartRateRecord.Sample>();
+        foreach (var sample in dto.Samples.OrderBy(x => x.Timestamp))
+        {
+            using var time = sample.Timestamp.ToJavaInstant();
+            using var nativeSample = new HeartRateRecord.Sample(time, (long)sample.BeatsPerMinute);
+            samples.Add(nativeSample);
+        }
+
         return new HeartRateRecord(
-            time!,
+            dto.StartTime.ToJavaInstant(),
             offset,
-            time!,
+            dto.EndTime.ToJavaInstant(),
             offset,
-            [new(time!, (long)dto.BeatsPerMinute)],
+            samples,
             BuildManualEntryMetadata(recordId)
         );
     }

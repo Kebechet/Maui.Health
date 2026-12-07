@@ -18,14 +18,14 @@ public enum HealthDataType
     BodyTemperature,
     //BodyWaterMass, //not on iOS
     //BoneMass, //not on iOS
-    //CervicalMucus,//not on iOS
+    //CervicalMucus,
     //CyclingPedalingCadence,
     //Distance,
     //ElevationGained,
     ExerciseSession,
     //FloorsClimbed,
     HeartRate,
-    HeartRateVariabilityRmssd,
+    HeartRateVariabilityRmssd, // Note: not on iOS, which stores SDNN, a different statistic
     Height,
     Hydration,
     //IntermenstrualBleeding,

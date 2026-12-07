@@ -5,22 +5,33 @@ using Kebechet.Types.Health.Enums;
 using Kebechet.Types.Health.Models;
 using Kebechet.Types.Health.Models.Metrics;
 using Kebechet.Types.Health.Models.Metrics.Write;
+using Maui.Health.Platforms.iOS.Helpers;
 using UnitsNet;
 
 namespace Maui.Health.Platforms.iOS.Extensions;
 
 internal static class HKQuantitySampleExtensions
 {
-    public static TDto? ToDto<TDto>(this HKQuantitySample sample)
+    private static HKUnit _beatsPerMinute => HKUnit.Count.UnitDividedBy(HKUnit.Minute);
+
+    /// <param name="sample">The sample to convert</param>
+    /// <param name="healthStore">The store to read the values from, for a DTO that lists every value of the sample</param>
+    /// <param name="cancellationToken">Cancellation token</param>
+    public static async Task<TDto?> ToDto<TDto>(this HKQuantitySample sample, HKHealthStore healthStore, CancellationToken cancellationToken)
         where TDto : HealthMetricBase
     {
+        if (typeof(TDto) == typeof(HeartRateDto))
+        {
+            var values = await healthStore.ReadValues(sample, cancellationToken);
+            return sample.ToHeartRateDto(values) as TDto;
+        }
+
         return typeof(TDto).Name switch
         {
             nameof(StepsDto) => sample.ToStepsDto() as TDto,
             nameof(WeightDto) => sample.ToWeightDto() as TDto,
             nameof(HeightDto) => sample.ToHeightDto() as TDto,
             nameof(ActiveCaloriesBurnedDto) => sample.ToActiveCaloriesBurnedDto() as TDto,
-            nameof(HeartRateDto) => sample.ToHeartRateDto() as TDto,
             nameof(BodyFatDto) => sample.ToBodyFatDto() as TDto,
             nameof(Vo2MaxDto) => sample.ToVo2MaxDto() as TDto,
             _ => null
@@ -54,14 +65,14 @@ internal static class HKQuantitySampleExtensions
     /// a higher <c>HKMetadataKeySyncVersion</c> tells HealthKit to replace the previous sample without
     /// a delete-then-insert window.
     /// </remarks>
-    private static NSMutableDictionary<NSString, NSObject> CreateSyncMetadata()
+    public static NSMutableDictionary<NSString, NSObject> CreateSyncMetadata()
         => CreateSyncMetadata(Guid.NewGuid().ToString(), syncVersion: 1);
 
     /// <summary>
     /// Metadata that binds a sample to an existing sync identifier at the supplied version.
     /// The update path uses this to emit a replacement sample that HealthKit atomically swaps in.
     /// </summary>
-    private static NSMutableDictionary<NSString, NSObject> CreateSyncMetadata(string syncId, int syncVersion)
+    public static NSMutableDictionary<NSString, NSObject> CreateSyncMetadata(string syncId, int syncVersion)
         => new()
         {
             [HKMetadataKey.SyncIdentifier] = new NSString(syncId),
@@ -162,10 +173,19 @@ internal static class HKQuantitySampleExtensions
         };
     }
 
-    public static HeartRateDto ToHeartRateDto(this HKQuantitySample sample)
+    public static HeartRateDto ToHeartRateDto(this HKQuantitySample sample, IReadOnlyList<HKQuantityValue> values)
     {
-        var beatsPerMinute = sample.Quantity.GetDoubleValue(HKUnit.Count.UnitDividedBy(HKUnit.Minute));
-        var timestamp = sample.ToRecordingDateTimeOffset(sample.StartDate);
+        var startTime = sample.ToRecordingDateTimeOffset(sample.StartDate);
+        var endTime = sample.ToRecordingDateTimeOffset(sample.EndDate);
+
+        var samples = values
+            .Select(x => new HeartRateSample
+            {
+                Timestamp = sample.ToRecordingDateTimeOffset(x.Date),
+                BeatsPerMinute = x.Quantity.GetDoubleValue(_beatsPerMinute)
+            })
+            .OrderBy(x => x.Timestamp)
+            .ToList();
 
         return new HeartRateDto
         {
@@ -173,8 +193,10 @@ internal static class HKQuantitySampleExtensions
             DataOrigin = sample.SourceRevision?.Source?.BundleIdentifier,
             DataSdk = HealthDataSdk.AppleHealthKit,
             Device = CreateDeviceDetail(sample.Device),
-            Timestamp = timestamp,
-            BeatsPerMinute = beatsPerMinute,
+            Timestamp = startTime,
+            Samples = samples,
+            StartTime = startTime,
+            EndTime = endTime,
             Unit = Units.BeatsPerMinute
         };
     }
@@ -315,16 +337,6 @@ internal static class HKQuantitySampleExtensions
         return HKQuantitySample.FromType(quantityType, quantity, startDate, endDate, CreateSyncMetadata());
     }
 
-    public static HKQuantitySample ToHKQuantitySample(this HeartRateDto dto)
-    {
-        var quantityType = HKQuantityType.Create(HKQuantityTypeIdentifier.HeartRate)!;
-        var unit = HKUnit.Count.UnitDividedBy(HKUnit.Minute);
-        var quantity = HKQuantity.FromQuantity(unit, dto.BeatsPerMinute);
-        var date = dto.Timestamp.ToNSDate();
-
-        return HKQuantitySample.FromType(quantityType, quantity, date, date, CreateSyncMetadata());
-    }
-
     public static HKQuantitySample ToHKQuantitySample(this BodyFatDto dto)
     {
         var quantityType = HKQuantityType.Create(HKQuantityTypeIdentifier.BodyFatPercentage)!;
@@ -425,11 +437,29 @@ internal static class HKQuantitySampleExtensions
     public static HKQuantitySample ToHKQuantitySample(this HeartRateWriteData dto, NSDictionary metadata)
     {
         var quantityType = HKQuantityType.Create(HKQuantityTypeIdentifier.HeartRate)!;
-        var unit = HKUnit.Count.UnitDividedBy(HKUnit.Minute);
-        var quantity = HKQuantity.FromQuantity(unit, dto.BeatsPerMinute);
-        var date = dto.Timestamp.ToNSDate();
+        var value = dto.ToHKQuantityValues().Single();
 
-        return HKQuantitySample.FromType(quantityType, quantity, date, date, metadata);
+        return HKQuantitySample.FromType(quantityType, value.Quantity, value.Date, value.Date, metadata);
+    }
+
+    /// <summary>
+    /// The values of a DTO that HealthKit stores as a series, or an empty list for a DTO that is one plain sample.
+    /// </summary>
+    public static IReadOnlyList<HKQuantityValue> ToHKSeriesValues(this IHealthWritable dto)
+    {
+        return dto switch
+        {
+            HeartRateWriteData heartRateWrite when heartRateWrite.Samples.Count > 1 => heartRateWrite.ToHKQuantityValues(),
+            _ => []
+        };
+    }
+
+    private static List<HKQuantityValue> ToHKQuantityValues(this HeartRateWriteData dto)
+    {
+        return dto.Samples
+            .OrderBy(x => x.Timestamp)
+            .Select(x => new HKQuantityValue(x.Timestamp.ToNSDate(), HKQuantity.FromQuantity(_beatsPerMinute, x.BeatsPerMinute)))
+            .ToList();
     }
 
     public static HKQuantitySample ToHKQuantitySample(this BodyFatWriteData dto)

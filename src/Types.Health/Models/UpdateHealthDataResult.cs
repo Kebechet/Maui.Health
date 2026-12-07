@@ -12,7 +12,8 @@ namespace Kebechet.Types.Health.Models;
 /// <para>On success, <see cref="RecordId"/> holds the native ID of the updated record:</para>
 /// <list type="bullet">
 /// <item><description><b>Android</b> (Health Connect): the same ID the caller passed in. Health Connect's
-/// <c>updateRecords</c> is a true in-place update; the record ID is preserved.</description></item>
+/// <c>updateRecords</c> is a true in-place update; the record ID is preserved. The exception is a heart rate record on
+/// Android 13 and lower: it is replaced by a new record, so its ID is new.</description></item>
 /// <item><description><b>iOS</b> (HealthKit): a <b>new</b> UUID. The iOS update path writes a replacement
 /// sample carrying the existing record's <c>HKMetadataKeySyncIdentifier</c> with a bumped
 /// <c>HKMetadataKeySyncVersion</c>, which HealthKit swaps in atomically. The replacement sample is
@@ -29,7 +30,7 @@ public class UpdateHealthDataResult : Result<UpdateHealthDataError>
 {
     /// <summary>
     /// Native ID of the updated record on success; <c>null</c> on failure.
-    /// On Android this is the same as the caller-supplied ID; on iOS it is a new UUID
+    /// On Android this is the same as the caller-supplied ID, with one exception; on iOS it is a new UUID
     /// (see the remarks on <see cref="UpdateHealthDataResult"/>).
     /// </summary>
     public string? RecordId { get; init; }

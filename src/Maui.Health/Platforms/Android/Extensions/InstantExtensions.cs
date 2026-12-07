@@ -1,6 +1,4 @@
-﻿using Maui.Health.Constants;
-
-namespace Maui.Health.Platforms.Android.Extensions;
+﻿namespace Maui.Health.Platforms.Android.Extensions;
 
 internal static class InstantExtensions
 {
@@ -15,7 +13,7 @@ internal static class InstantExtensions
     internal static Java.Time.Instant ToJavaInstant(this DateTimeOffset dateTimeOffset)
     {
 #pragma warning disable CA1416
-        return Java.Time.Instant.Parse(dateTimeOffset.ToUniversalTime().ToString(DataFormats.Iso8601Utc))!;
+        return Java.Time.Instant.OfEpochMilli(dateTimeOffset.ToUnixTimeMilliseconds())!;
 #pragma warning restore CA1416
     }
 }

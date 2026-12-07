@@ -3,6 +3,7 @@
 using Microsoft.AspNetCore.Components;
 using Maui.Health.Services;
 using Kebechet.Types.Health.Models.Metrics;
+using Kebechet.Types.Health.Models.Metrics.Write;
 using Kebechet.Types.Health.Models;
 using Kebechet.Types.Health.Enums;
 using Kebechet.Types.Health.Enums.Errors;
@@ -196,68 +197,19 @@ public partial class Home
             }
 
             // Write Heart Rate data (spread over the last hour)
-            var heartRateData = new[]
+            var heartRateData = new HeartRateWriteData
             {
-                new HeartRateDto
-                {
-                    Id = "",
-                    DataSdk = sdk,
-                    DataOrigin = "DemoApp",
-                    BeatsPerMinute = 125,
-                    Timestamp = now.AddMinutes(-55),
-                    Unit = "BPM"
-                },
-                new HeartRateDto
-                {
-                    Id = "",
-                    DataSdk = sdk,
-                    DataOrigin = "DemoApp",
-                    BeatsPerMinute = 138,
-                    Timestamp = now.AddMinutes(-45),
-                    Unit = "BPM"
-                },
-                new HeartRateDto
-                {
-                    Id = "",
-                    DataSdk = sdk,
-                    DataOrigin = "DemoApp",
-                    BeatsPerMinute = 145,
-                    Timestamp = now.AddMinutes(-35),
-                    Unit = "BPM"
-                },
-                new HeartRateDto
-                {
-                    Id = "",
-                    DataSdk = sdk,
-                    DataOrigin = "DemoApp",
-                    BeatsPerMinute = 142,
-                    Timestamp = now.AddMinutes(-25),
-                    Unit = "BPM"
-                },
-                new HeartRateDto
-                {
-                    Id = "",
-                    DataSdk = sdk,
-                    DataOrigin = "DemoApp",
-                    BeatsPerMinute = 135,
-                    Timestamp = now.AddMinutes(-15),
-                    Unit = "BPM"
-                },
-                new HeartRateDto
-                {
-                    Id = "",
-                    DataSdk = sdk,
-                    DataOrigin = "DemoApp",
-                    BeatsPerMinute = 128,
-                    Timestamp = now.AddMinutes(-5),
-                    Unit = "BPM"
-                }
+                Samples =
+                [
+                    new() { Timestamp = now.AddMinutes(-55), BeatsPerMinute = 125 },
+                    new() { Timestamp = now.AddMinutes(-45), BeatsPerMinute = 138 },
+                    new() { Timestamp = now.AddMinutes(-35), BeatsPerMinute = 145 },
+                    new() { Timestamp = now.AddMinutes(-25), BeatsPerMinute = 142 },
+                    new() { Timestamp = now.AddMinutes(-15), BeatsPerMinute = 135 },
+                    new() { Timestamp = now.AddMinutes(-5), BeatsPerMinute = 128 }
+                ]
             };
-
-            foreach (var heartRate in heartRateData)
-            {
-                await _healthService.WriteHealthData(heartRate);
-            }
+            await _healthService.WriteHealthData(heartRateData);
 
             // Write VO2 Max data
             var vo2MaxData = new Vo2MaxDto
@@ -477,10 +429,11 @@ public partial class Home
                 var heartRateResult = await _healthService.GetHealthData<HeartRateDto>(exerciseRange);
                 if (heartRateResult.IsError) throw heartRateResult.ErrorException!;
                 _heartRateRecords = heartRateResult.Records.ToList();
-                if (_heartRateRecords.Count > 0)
+                var heartRateSamples = _heartRateRecords.SelectMany(x => x.Samples).ToList();
+                if (heartRateSamples.Any())
                 {
-                    _averageHeartRate = _heartRateRecords.Average(hr => hr.BeatsPerMinute);
-                    _heartRateCount = _heartRateRecords.Count;
+                    _averageHeartRate = heartRateSamples.Average(x => x.BeatsPerMinute);
+                    _heartRateCount = heartRateSamples.Count;
                 }
                 else
                 {

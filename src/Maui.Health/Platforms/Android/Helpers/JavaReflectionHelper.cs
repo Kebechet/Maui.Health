@@ -270,13 +270,12 @@ internal static class JavaReflectionHelper
                 irecords.Add(irecord);
             }
 
-            // updateRecords returns kotlin.Unit on success; we treat a non-null resolved result
-            // as "the coroutine completed without throwing." Exceptions propagate via the
-            // Continuation and land in the catch below.
-            var result = await KotlinResolver.Process<Java.Lang.Object, System.Collections.Generic.IList<AndroidX.Health.Connect.Client.Records.IRecord>>(
+            // The result says nothing: a successful update resolves to null on Android 14+ and to kotlin.Unit on the
+            // Health Connect app of older versions. A failed one throws and lands in the catch below.
+            await KotlinResolver.Process<Java.Lang.Object, System.Collections.Generic.IList<AndroidX.Health.Connect.Client.Records.IRecord>>(
                 healthConnectClient.UpdateRecords, irecords);
 
-            return result is not null;
+            return true;
         }
         catch (Exception ex)
         {

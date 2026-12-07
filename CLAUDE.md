@@ -95,6 +95,34 @@ Platform-specific conversions use extension methods in `Platforms/{Platform}/Ext
 - `WorkoutDto` - standalone workout model with activity type, time range, energy/distance
 - `WorkoutSession` - in-memory model for active sessions with pause/resume state
 
+### How a type is added
+
+Each type gets its own DTO. Everything around it is shared and written once: permissions, read, write, update, delete,
+changes tokens, background read and the aggregation engine. [Issue 69](https://github.com/Kebechet/Maui.Health/issues/69)
+tracks which types are covered. Per type:
+
+- **Types.Health**: `XxxDto`, `XxxWriteData`, a `HealthDataType` value, two lines in `MetricDtoExtensions`, a unit constant.
+- **Android**: the record class in `HealthDataTypeExtensions`, read and write in `HealthRecordExtensions`.
+- **iOS**: the identifier in `HealthDataTypeExtensions`, read and write in `HKQuantitySampleExtensions`.
+- **Optional**: a row in the aggregation tables of `HealthServiceAndroid` and `HealthServiceiOS`.
+
+What makes a type cheap or not:
+
+- **Android unit readers.** Health Connect returns values as Kotlin unit objects, read through reflection. A type with a
+  new kind of unit (temperature, volume, blood glucose, velocity, power) needs its reader and writer first.
+- **iOS category samples.** Sleep, mindfulness and the cycle entries are category samples on iOS, which nothing reads yet.
+
+### Types the platforms split differently
+
+- **One DTO per measurement that both platforms can give. Detail only one platform has is an optional property, null on
+  the other platform.** A type on only one platform returns nothing on the other, and the caller cannot tell "no data"
+  from "not supported". A merged DTO can be written as pieces to the platform that stores pieces, but not the other way
+  round: Health Connect rejects a blood pressure with one value.
+- **A record that holds many values is one DTO with the values in a list** (`HeartRateDto.Samples`). Its `Id` is the
+  record's, which is what update, delete and the changes tokens work with; a DTO per value would share that `Id`.
+- **Don't merge different measurements.** Android's RMSSD and iOS's SDNN are both heart rate variability, but a shared
+  name would hide that the numbers are not comparable.
+
 ### Key Services
 
 - `IHealthService` - generic health data API: `GetHealthData<TDto>()`, `WriteHealthData<TDto>()`, permissions

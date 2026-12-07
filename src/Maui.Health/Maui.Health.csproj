@@ -44,12 +44,27 @@
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
     <EmbedAllSources>true</EmbedAllSources>
     <PackageReleaseNotes>
-v7.0.3 — fixes a crash when a permission request is refused on Android 13 and older.
+v8.0.0 — heart rate reads return every value.
+
+Upgrading from 7.x: https://github.com/Kebechet/Maui.Health/blob/main/migrations/7-to-8.md
+
+BREAKING CHANGES
+• HeartRateDto (#70): one DTO per stored record, with its values in Samples; BeatsPerMinute is gone.
+• HeartRateWriteData (#70): takes Samples, one or many, instead of Timestamp and BeatsPerMinute.
+• iOS (#70): HeartRateVariabilityRmssd is Unavailable; it asked for SDNN, a different statistic.
+
+FIXED
+• Heart rate (#70): a record with many values, such as a watch workout, came back as its first value (Android) or average (iOS) only.
+• Android 14+ (#70): a successful UpdateHealthData was reported as PlatformUpdateFailed.
+• Android (#70): written timestamps keep their milliseconds.
+• Android 13 and older (#70): updating a heart rate record kept its old values next to the new ones.
+
+PREVIOUS RELEASE — v7.0.3: fixes a crash when a permission request is refused on Android 13 and older.
 
 FIXED
 • Android 13 and older (#68): backing out of or refusing Health Connect's permission screen crashed the app; RequestPermissions now returns MissingPermissions.
 
-PREVIOUS RELEASE — v7.0.2: fixes a crash in 7.0.1; do not use 7.0.1.
+OLDER RELEASE — v7.0.2: fixes a crash in 7.0.1; do not use 7.0.1.
 
 FIXED
 • Android (#67): 7.0.1 could abort the app with "use of deleted global reference" when Health Connect reads ran at the same time; seen on Android 13 and older.

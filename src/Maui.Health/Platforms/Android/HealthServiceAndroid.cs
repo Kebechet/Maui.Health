@@ -11,6 +11,7 @@ using Kebechet.Types.Health.Enums.Errors;
 using Kebechet.Types.Health.Extensions;
 using Kebechet.Types.Health.Models;
 using Kebechet.Types.Health.Models.Metrics;
+using Kebechet.Types.Health.Models.Metrics.Write;
 using Maui.Health.Platforms.Android;
 using Maui.Health.Platforms.Android.Callbacks;
 using Maui.Health.Platforms.Android.Enums;
@@ -419,6 +420,11 @@ public partial class HealthService : IHealthService
                 }
             }
 
+            if (item is HeartRateWriteData && !OperatingSystem.IsAndroidVersionAtLeast(BackgroundRead.SystemHealthConnectApiLevel))
+            {
+                return await ReplaceRecord(recordId, item);
+            }
+
             // Pass recordId so the converter stamps Metadata.ManualEntryWithId(recordId) onto
             // the record; Health Connect's updateRecords requires records to carry their target
             // ID in their metadata.
@@ -449,6 +455,42 @@ public partial class HealthService : IHealthService
                 ErrorException = ex,
             };
         }
+    }
+
+    /// <summary>
+    /// Updates a record by writing a new one and deleting the old one. The Health Connect app of Android 13 and lower
+    /// does not replace the values of a series record on an update: it adds the new ones to the old ones.
+    /// </summary>
+    private async Task<UpdateHealthDataResult> ReplaceRecord<TDto>(string recordId, TDto item)
+        where TDto : IHealthWritable
+    {
+        var record = item.ToAndroidRecord();
+        if (record is null)
+        {
+            _logger.LogWarning("Failed to convert {DtoName} to Android record", typeof(TDto).Name);
+            return new UpdateHealthDataResult { Error = UpdateHealthDataError.DtoConversionFailed };
+        }
+
+        var newRecordIds = await _healthConnectClient.InsertRecordsWithIds([record]);
+        if (newRecordIds is null || !newRecordIds.Any())
+        {
+            _logger.LogWarning("Failed to update {DtoName} record {RecordId}", typeof(TDto).Name, recordId);
+            return new UpdateHealthDataResult { Error = UpdateHealthDataError.PlatformUpdateFailed };
+        }
+
+        var newRecordId = newRecordIds.First();
+        var recordClass = MetricDtoExtensions.GetWriteHealthDataType<TDto>().ToKotlinClass();
+
+        var isOldRecordDeleted = await _healthConnectClient.DeleteRecord(recordClass, recordId);
+        if (!isOldRecordDeleted)
+        {
+            await _healthConnectClient.DeleteRecord(recordClass, newRecordId);
+            _logger.LogWarning("Failed to update {DtoName} record {RecordId}", typeof(TDto).Name, recordId);
+            return new UpdateHealthDataResult { Error = UpdateHealthDataError.PlatformUpdateFailed };
+        }
+
+        _logger.LogInformation("Successfully updated {DtoName} record (old={OldId}, new={NewId})", typeof(TDto).Name, recordId, newRecordId);
+        return new UpdateHealthDataResult { RecordId = newRecordId };
     }
 
     //https://github.com/Kebechet/Maui.Health/pull/8/files
