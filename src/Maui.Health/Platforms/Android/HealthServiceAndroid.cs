@@ -651,15 +651,7 @@ public partial class HealthService : IHealthService
                 return new AggregatedReadResult { Aggregate = null };
             }
 
-            double numericValue = 0;
-            if (result is Java.Lang.Number number)
-            {
-                numericValue = number.DoubleValue();
-            }
-            else
-            {
-                numericValue = result.ExtractEnergyValue();
-            }
+            var numericValue = result.ExtractAggregateNumber();
 
             _logger.LogInformation("Aggregated {DtoName}: {Value}", typeof(TDto).Name, numericValue);
 

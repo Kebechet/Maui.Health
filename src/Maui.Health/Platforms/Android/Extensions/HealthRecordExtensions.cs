@@ -392,6 +392,20 @@ internal static class HealthRecordExtensions
         return Defaults.FallbackHeightCm;
     }
 
+    /// <summary>
+    /// The number of a total or an average, in the unit that <c>HealthServiceAndroid.GetAggregateMetricInfo</c> names for it.
+    /// </summary>
+    public static double ExtractAggregateNumber(this Java.Lang.Object value)
+    {
+        return value switch
+        {
+            Java.Lang.Number number => number.DoubleValue(),
+            Mass mass => mass.Kilograms,
+            Volume volume => volume.Liters,
+            _ => value.ExtractEnergyValue()
+        };
+    }
+
     public static double ExtractEnergyValue(this Java.Lang.Object energy)
     {
         try
