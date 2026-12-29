@@ -13,6 +13,7 @@ public static class HealthInstaller
     public static IServiceCollection AddHealth(this IServiceCollection services)
     {
         services.AddSingleton<HealthWorkoutService>();
+        services.AddSingleton<MirroredWorkoutService>();
         services.AddSingleton<IHealthService, HealthService>();
         //services.AddSingleton<HealthService>();//for testing
 

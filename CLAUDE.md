@@ -127,6 +127,7 @@ What makes a type cheap or not:
 
 - `IHealthService` - generic health data API: `GetHealthData<TDto>()`, `WriteHealthData<TDto>()`, permissions
 - `IHealthWorkoutService` (via `IHealthService.Activity`) - workout CRUD + session management
+- `IMirroredWorkoutService` (via `IHealthService.MirroredWorkouts`) - the workout that runs on the Apple Watch, live on the iPhone
 
 ## Test Commands
 

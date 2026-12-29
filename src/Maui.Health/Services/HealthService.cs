@@ -12,16 +12,21 @@ public partial class HealthService : IHealthService
     /// <inheritdoc/>
     public IHealthWorkoutService Activity => _activityService;
 
+    /// <inheritdoc/>
+    public IMirroredWorkoutService MirroredWorkouts => _mirroredWorkoutService;
+
     private readonly HealthWorkoutService _activityService;
+    private readonly MirroredWorkoutService _mirroredWorkoutService;
     private readonly ILogger<HealthService> _logger;
 
     /// <inheritdoc/>
     public partial bool IsSupported { get; }
 
     /// <inheritdoc/>
-    public HealthService(HealthWorkoutService activityService, ILogger<HealthService> logger)
+    public HealthService(HealthWorkoutService activityService, MirroredWorkoutService mirroredWorkoutService, ILogger<HealthService> logger)
     {
         _activityService = activityService;
+        _mirroredWorkoutService = mirroredWorkoutService;
         _logger = logger;
     }
 

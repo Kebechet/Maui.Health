@@ -25,6 +25,11 @@ public interface IHealthService
     IHealthWorkoutService Activity { get; }
 
     /// <summary>
+    /// The workout that runs on the Apple Watch, live on the iPhone
+    /// </summary>
+    IMirroredWorkoutService MirroredWorkouts { get; }
+
+    /// <summary>
     /// Request a single health permission
     /// </summary>
     /// <param name="canRequestBackgroundReadPermission">
