@@ -1,6 +1,7 @@
 using Foundation;
 using HealthKit;
 using Kebechet.Types.Health.Enums;
+using Kebechet.Types.Health.Enums.Errors;
 using Kebechet.Types.Health.Extensions;
 using Kebechet.Types.Health.Models;
 using Kebechet.Types.Health.Models.Metrics;
@@ -85,13 +86,13 @@ public partial class HealthWorkoutService
         }
     }
 
-    public async partial Task Write(WorkoutDto workout)
+    public async partial Task<WriteHealthDataResult> Write(WorkoutDto workout)
     {
         try
         {
             if (!HKHealthStore.IsHealthDataAvailable)
             {
-                return;
+                return new WriteHealthDataResult { Error = WriteHealthDataError.NotSupported };
             }
 
             _logger.LogInformation("iOS HealthWorkoutService Write: {ActivityType}", workout.ActivityType);
@@ -100,23 +101,35 @@ public partial class HealthWorkoutService
             if (hkWorkout is null)
             {
                 _logger.LogWarning("Failed to convert WorkoutDto to HKWorkout");
-                return;
+                return new WriteHealthDataResult { Error = WriteHealthDataError.DtoConversionFailed };
             }
 
             using var healthStore = new HKHealthStore();
+            if (healthStore.GetAuthorizationStatus(HKWorkoutType.WorkoutType) != HKAuthorizationStatus.SharingAuthorized)
+            {
+                _logger.LogWarning("The app may not write workouts to HealthKit");
+                return new WriteHealthDataResult { Error = WriteHealthDataError.PermissionDenied };
+            }
+
             var success = await healthStore.Save(hkWorkout);
 
             if (!success)
             {
                 _logger.LogWarning("iOS HealthWorkoutService: Failed to write workout");
-                return;
+                return new WriteHealthDataResult { Error = WriteHealthDataError.PlatformWriteFailed };
             }
 
             _logger.LogInformation("iOS HealthWorkoutService: Successfully wrote workout");
+            return new WriteHealthDataResult { RecordIds = [hkWorkout.Uuid.ToString()] };
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "iOS HealthWorkoutService Write error");
+            return new WriteHealthDataResult
+            {
+                Error = WriteHealthDataError.UnexpectedException,
+                ErrorException = ex,
+            };
         }
     }
 

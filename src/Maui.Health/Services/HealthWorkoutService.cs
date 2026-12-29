@@ -13,7 +13,7 @@ public partial class HealthWorkoutService : IHealthWorkoutService
     public partial Task<WorkoutReadResult> Read(HealthTimeRange activityTime);
 
     /// <inheritdoc/>
-    public partial Task Write(WorkoutDto workout);
+    public partial Task<WriteHealthDataResult> Write(WorkoutDto workout);
 
     /// <summary>
     /// Deletes a workout record from the health data store

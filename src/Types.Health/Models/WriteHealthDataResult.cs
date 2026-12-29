@@ -3,7 +3,7 @@ using Kebechet.Types.Health.Enums.Errors;
 namespace Kebechet.Types.Health.Models;
 
 /// <summary>
-/// Result of <c>IHealthService.WriteHealthData</c>.
+/// Result of <c>IHealthService.WriteHealthData</c> and of <c>IHealthWorkoutService.Write</c>, whose input is one workout.
 /// Inherits <see cref="Result{TError}"/>, so callers can check success with <see cref="Result{TError}.IsSuccess"/>
 /// or the typed <see cref="Result{TError}.Error"/>, and surface any native-layer exception via
 /// <see cref="Result.ErrorException"/>.

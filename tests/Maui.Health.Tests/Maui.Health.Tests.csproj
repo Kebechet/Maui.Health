@@ -29,6 +29,7 @@
 		<Compile Include="..\..\src\Maui.Health\Platforms\Android\Helpers\PermissionScreenWait.cs" Link="Android\PermissionScreenWait.cs" />
 		<Compile Include="..\..\src\Maui.Health\Platforms\Android\Helpers\PermissionScreenTracker.cs" Link="Android\PermissionScreenTracker.cs" />
 		<Compile Include="..\..\src\Maui.Health\Platforms\Android\Helpers\PermissionRequestSequence.cs" Link="Android\PermissionRequestSequence.cs" />
+		<Compile Include="..\..\src\Maui.Health\Platforms\Android\Helpers\WorkoutRecordIds.cs" Link="Android\WorkoutRecordIds.cs" />
 		<!-- iOS-only folder, but the caller passes HealthKit's statuses in, so this file touches no HealthKit API. -->
 		<Compile Include="..\..\src\Maui.Health\Platforms\iOS\Helpers\HealthKitPermissions.cs" Link="iOS\HealthKitPermissions.cs" />
 		<!-- Shared by every platform and free of platform APIs. -->

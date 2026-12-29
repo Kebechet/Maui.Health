@@ -226,23 +226,6 @@ internal static class JavaReflectionHelper
     }
 
     /// <summary>
-    /// Inserts a record into Health Connect using the direct binding method via KotlinResolver.
-    /// </summary>
-    /// <param name="healthConnectClient">The Health Connect client instance</param>
-    /// <param name="record">The record to insert</param>
-    /// <returns>True if the record was inserted successfully, false otherwise</returns>
-    internal static Task<bool> InsertRecord(this IHealthConnectClient healthConnectClient, Java.Lang.Object record)
-    {
-        return healthConnectClient.InsertRecords([record]);
-    }
-
-    internal static async Task<bool> InsertRecords(this IHealthConnectClient healthConnectClient, IList<Java.Lang.Object> records)
-    {
-        var recordIds = await healthConnectClient.InsertRecordsWithIds(records);
-        return recordIds is not null;
-    }
-
-    /// <summary>
     /// In-place update of existing Health Connect records via the native <c>updateRecords</c>
     /// coroutine. Each record must carry its target ID via <c>Metadata.manualEntryWithId</c>
     /// (built for us by <see cref="Extensions.HealthRecordExtensions.ToAndroidRecord"/> when a
@@ -418,15 +401,44 @@ internal static class JavaReflectionHelper
     /// Deletes a record of any type from Health Connect by its ID.
     /// You can only delete records that were created by your application.
     /// </summary>
-    internal static async Task<bool> DeleteRecord(
+    internal static Task<bool> DeleteRecord(
         this IHealthConnectClient healthConnectClient,
         IKClass recordClass,
         string recordId)
     {
+        return healthConnectClient.DeleteRecords(recordClass, recordId, clientRecordId: null);
+    }
+
+    /// <summary>
+    /// Deletes a record of any type by the id that the app gave it.
+    /// </summary>
+    internal static Task<bool> DeleteRecordByClientId(
+        this IHealthConnectClient healthConnectClient,
+        IKClass recordClass,
+        string clientRecordId)
+    {
+        return healthConnectClient.DeleteRecords(recordClass, recordId: null, clientRecordId);
+    }
+
+    private static async Task<bool> DeleteRecords(
+        this IHealthConnectClient healthConnectClient,
+        IKClass recordClass,
+        string? recordId,
+        string? clientRecordId)
+    {
         try
         {
             var recordIdsList = new Java.Util.ArrayList();
-            recordIdsList.Add(recordId);
+            if (recordId is not null)
+            {
+                recordIdsList.Add(recordId);
+            }
+
+            var clientRecordIdsList = new Java.Util.ArrayList();
+            if (clientRecordId is not null)
+            {
+                clientRecordIdsList.Add(clientRecordId);
+            }
 
             var (clientClass, clientObject) = healthConnectClient.GetJniClientObjects();
             if (clientClass is null || clientObject is null)
@@ -452,7 +464,6 @@ internal static class JavaReflectionHelper
             var continuation = new Continuation(taskCompletionSource, default);
 
             deleteMethod.Accessible = true;
-            var emptyList = new Java.Util.ArrayList();
 
             var recordClassObj = Java.Lang.Object.GetObject<Java.Lang.Object>(recordClass.Handle, JniHandleOwnership.DoNotTransfer);
             if (recordClassObj is null)
@@ -460,7 +471,7 @@ internal static class JavaReflectionHelper
                 return false;
             }
 
-            var result = deleteMethod.Invoke(clientObject, recordClassObj, recordIdsList, emptyList, continuation);
+            var result = deleteMethod.Invoke(clientObject, recordClassObj, recordIdsList, clientRecordIdsList, continuation);
 
             if (result is Java.Lang.Enum javaEnum)
             {

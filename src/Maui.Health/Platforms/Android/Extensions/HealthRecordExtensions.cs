@@ -66,7 +66,7 @@ internal static class HealthRecordExtensions
         };
     }
 
-    private static DeviceDetail? CreateDeviceDetail(Device? metadataDevice)
+    internal static DeviceDetail? CreateDeviceDetail(Device? metadataDevice)
     {
         if (metadataDevice is null)
         {

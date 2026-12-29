@@ -626,10 +626,18 @@ public partial class Home
             }
 
             // Write the completed workout to the health store
-            await _healthService.Activity.Write(completedWorkout);
+            var writeResult = await _healthService.Activity.Write(completedWorkout);
 
             // Update session status
             await CheckSessionStatus();
+
+            if (!writeResult.IsSuccess)
+            {
+                _sessionMessage = $"✗ Workout wasn't saved: {writeResult.Error}.";
+                _sessionSuccess = false;
+                StateHasChanged();
+                return;
+            }
 
             _sessionMessage = $"✓ Workout saved to Health Connect! Ended at {DateTimeOffset.Now:HH:mm:ss}. Refreshing...";
             _sessionSuccess = true;
@@ -716,15 +724,14 @@ public partial class Home
                 new() { HealthDataType = HealthDataType.ExerciseSession, PermissionType = PermissionType.Write }
             };
 
-            var permissionResult = await _healthService.RequestPermissions(permissions);
-
-            if (!permissionResult.IsSuccess)
+            // Health Connect keeps a workout's energy and distance as records of their own
+            if (DeviceInfo.Platform == DevicePlatform.Android)
             {
-                _sessionMessage = "✗ Permission denied. Please grant Exercise write permission.";
-                _sessionSuccess = false;
-                StateHasChanged();
-                return;
+                permissions.Add(new() { HealthDataType = HealthDataType.ActiveCaloriesBurned, PermissionType = PermissionType.Write });
+                permissions.Add(new() { HealthDataType = HealthDataType.Distance, PermissionType = PermissionType.Write });
             }
+
+            await _healthService.RequestPermissions(permissions);
 
             _sessionMessage = "Writing manual workout to Health Connect...";
             StateHasChanged();
@@ -747,7 +754,14 @@ public partial class Home
                 Distance = 8500 // 8.5 km in meters
             };
 
-            await _healthService.Activity.Write(workout);
+            var writeResult = await _healthService.Activity.Write(workout);
+            if (!writeResult.IsSuccess)
+            {
+                _sessionMessage = $"✗ Workout wasn't saved: {writeResult.Error}.";
+                _sessionSuccess = false;
+                StateHasChanged();
+                return;
+            }
 
             _sessionMessage = "✓ Manual workout saved to Health Connect! Refreshing...";
             _sessionSuccess = true;
