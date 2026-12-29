@@ -80,7 +80,7 @@ public partial class HealthService : IHealthService
                 permissionsToGrant.Add(AndroidConstant.BackgroundReadPermission);
             }
 
-            var grantedPermissions = await GetGrantedPermissions();
+            var grantedPermissions = await _healthConnectClient.GetGrantedPermissions();
             if (grantedPermissions is null)
             {
                 return new()
@@ -152,7 +152,7 @@ public partial class HealthService : IHealthService
         // https://developer.android.com/guide/components/activities/background-starts
         if (!activity.Lifecycle.CurrentState.IsAtLeast(Lifecycle.State.Started))
         {
-            var grantedPermissionsWhileNotOnScreen = await GetGrantedPermissions() ?? [];
+            var grantedPermissionsWhileNotOnScreen = await _healthConnectClient.GetGrantedPermissions() ?? [];
 
             return (grantedPermissionsWhileNotOnScreen, false);
         }
@@ -195,7 +195,7 @@ public partial class HealthService : IHealthService
                 .Select(p => p?.ToString())
                 .OfType<string>()
                 .ToHashSet() ?? [];
-            var grantedPermissionNames = await GetGrantedPermissions() ?? answeredPermissionNames;
+            var grantedPermissionNames = await _healthConnectClient.GetGrantedPermissions() ?? answeredPermissionNames;
 
             return (grantedPermissionNames, screenTracker.IsPermissionScreenShown);
         }
@@ -204,19 +204,6 @@ public partial class HealthService : IHealthService
             launcher?.Unregister();
             activity.Application?.UnregisterActivityLifecycleCallbacks(permissionScreenObserver);
         }
-    }
-
-    /// <summary>
-    /// Every permission Health Connect reports as granted to this app, or null when it could not answer.
-    /// </summary>
-    private async Task<HashSet<string>?> GetGrantedPermissions()
-    {
-        var grantedPermissions = await KotlinResolver.ProcessList<Java.Lang.String>(_healthConnectClient.PermissionController.GetGrantedPermissions);
-
-        return grantedPermissions?
-            .Select(p => p?.ToString())
-            .OfType<string>()
-            .ToHashSet();
     }
 
     public async partial Task<IList<HealthPermissionStatusResult>> GetPermissionStatuses(IList<HealthPermissionDto> permissions, CancellationToken cancellationToken)
@@ -228,7 +215,7 @@ public partial class HealthService : IHealthService
                 return PermissionStatuses.ToUnavailable(permissions);
             }
 
-            var grantedPermissions = await GetGrantedPermissions();
+            var grantedPermissions = await _healthConnectClient.GetGrantedPermissions();
             if (grantedPermissions is null)
             {
                 return PermissionStatuses.ToUnavailable(permissions);

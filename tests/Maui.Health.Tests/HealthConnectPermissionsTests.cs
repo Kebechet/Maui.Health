@@ -182,6 +182,25 @@ public class HealthConnectPermissionsTests
     }
 
     [Fact]
+    public void ToStatuses_Distance_UsesHealthConnectsNameForIt()
+    {
+        // Arrange
+        var writeDistance = new HealthPermissionDto
+        {
+            HealthDataType = HealthDataType.Distance,
+            PermissionType = PermissionType.Write,
+        };
+        var grantedPermissions = new HashSet<string> { "android.permission.health.WRITE_DISTANCE" };
+
+        // Act
+        var statuses = HealthConnectPermissions.ToStatuses([writeDistance], grantedPermissions);
+
+        // Assert
+        var status = Assert.Single(statuses);
+        Assert.Equal(HealthPermissionStatus.Granted, status.Status);
+    }
+
+    [Fact]
     public void ToStatuses_WriteOnlyPermission_ReportsOnlyTheWrite()
     {
         // Arrange

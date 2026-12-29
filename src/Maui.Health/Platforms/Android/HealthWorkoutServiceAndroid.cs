@@ -1,7 +1,9 @@
 using Android.Content;
+using Android.OS;
 using AndroidX.Health.Connect.Client;
 using AndroidX.Health.Connect.Client.Records;
 using Kebechet.Types.Health.Enums;
+using Kebechet.Types.Health.Enums.Errors;
 using Kebechet.Types.Health.Extensions;
 using Kebechet.Types.Health.Models;
 using Kebechet.Types.Health.Models.Metrics;
@@ -11,6 +13,7 @@ using Maui.Health.Platforms.Android.Callbacks;
 using Maui.Health.Platforms.Android.Extensions;
 using Maui.Health.Platforms.Android.Helpers;
 using Microsoft.Extensions.Logging;
+using HealthDeviceType = Android.Health.Connect.DataTypes.HealthDeviceType;
 
 namespace Maui.Health.Services;
 
@@ -102,33 +105,79 @@ public partial class HealthWorkoutService
         }
     }
 
-    public async partial Task Write(WorkoutDto workout)
+    public async partial Task<WriteHealthDataResult> Write(WorkoutDto workout)
     {
         try
         {
             _logger.LogInformation("Android HealthWorkoutService Write: {ActivityType}", workout.ActivityType);
 
-            var record = workout.ToExerciseSessionRecord();
-            if (record is null)
+            if (!_applicationContext.CheckSdkAvailability().IsSuccess)
             {
-                _logger.LogWarning("Failed to convert WorkoutDto to ExerciseSessionRecord");
-                return;
+                return new WriteHealthDataResult { Error = WriteHealthDataError.SdkUnavailable };
             }
 
-            var success = await _healthConnectClient.InsertRecord(record);
-            if (!success)
+            var grantedPermissions = await _healthConnectClient.GetGrantedPermissions()
+                ?? throw new InvalidOperationException("Health Connect did not tell which permissions the app has.");
+            if (!CanWrite(HealthDataType.ExerciseSession, grantedPermissions))
+            {
+                _logger.LogWarning("The app may not write workouts to Health Connect");
+                return new WriteHealthDataResult { Error = WriteHealthDataError.PermissionDenied };
+            }
+
+            var canWriteEnergy = CanWrite(HealthDataType.ActiveCaloriesBurned, grantedPermissions);
+            var canWriteDistance = CanWrite(HealthDataType.Distance, grantedPermissions);
+
+            // Health Connect keeps the record with the highest version, and its documentation suggests the current time
+            // for data without versions of its own.
+            // https://developer.android.com/health-and-fitness/health-connect/sync-data
+            var records = workout.ToWorkoutRecords(
+                version: DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+                canWriteEnergy,
+                canWriteDistance);
+            if (records is null)
+            {
+                _logger.LogWarning("Failed to convert WorkoutDto to Health Connect records");
+                return new WriteHealthDataResult { Error = WriteHealthDataError.DtoConversionFailed };
+            }
+
+            var recordIds = await _healthConnectClient.InsertRecordsWithIds(records);
+            if (recordIds is null)
             {
                 _logger.LogWarning("Failed to insert workout record");
-                return;
+                return new WriteHealthDataResult { Error = WriteHealthDataError.PlatformWriteFailed };
             }
 
-            _logger.LogInformation("Successfully wrote workout record to Health Connect");
+            // An earlier write of the same workout may have had a value that this one lacks.
+            var hasEnergy = workout.EnergyBurned > 0;
+            if (canWriteEnergy && !hasEnergy)
+            {
+                await DeleteEnergy(workout.Id);
+            }
+
+            var hasDistance = workout.Distance > 0;
+            if (canWriteDistance && !hasDistance)
+            {
+                await DeleteDistance(workout.Id);
+            }
+
+            _logger.LogInformation("Successfully wrote a workout as {Count} records to Health Connect", records.Count);
+            return new WriteHealthDataResult { RecordIds = [recordIds[0]] };
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Android HealthWorkoutService Write error");
-            throw;
+            return new WriteHealthDataResult
+            {
+                Error = WriteHealthDataError.UnexpectedException,
+                ErrorException = ex,
+            };
         }
+    }
+
+    private static bool CanWrite(HealthDataType healthDataType, IReadOnlySet<string> grantedPermissions)
+    {
+        var permission = new HealthPermissionDto { HealthDataType = healthDataType, PermissionType = PermissionType.Write };
+        return grantedPermissions.Contains(permission.ToStrings().Single());
     }
 
     // only activity created by your source can be deleted.
@@ -138,6 +187,8 @@ public partial class HealthWorkoutService
         {
             _logger.LogInformation("Android HealthWorkoutService Delete: {WorkoutId}", workout.Id);
 
+            var clientRecordId = await GetClientRecordId(workout.Id);
+
             var success = await _healthConnectClient.DeleteWorkoutRecord(workout.Id);
             if (!success)
             {
@@ -145,11 +196,51 @@ public partial class HealthWorkoutService
                 return;
             }
 
+            await DeleteEnergy(clientRecordId);
+            await DeleteDistance(clientRecordId);
+
             _logger.LogInformation("Successfully deleted workout record from Health Connect");
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Android HealthWorkoutService Delete error");
+        }
+    }
+
+    private async Task DeleteEnergy(string? clientRecordId)
+    {
+        if (string.IsNullOrEmpty(clientRecordId))
+        {
+            return;
+        }
+
+        await _healthConnectClient.DeleteRecordByClientId(
+            HealthDataType.ActiveCaloriesBurned.ToKotlinClass(), WorkoutRecordIds.GetEnergyRecordId(clientRecordId));
+    }
+
+    private async Task DeleteDistance(string? clientRecordId)
+    {
+        if (string.IsNullOrEmpty(clientRecordId))
+        {
+            return;
+        }
+
+        await _healthConnectClient.DeleteRecordByClientId(
+            HealthDataType.Distance.ToKotlinClass(), WorkoutRecordIds.GetDistanceRecordId(clientRecordId));
+    }
+
+    /// <returns>The <see cref="WorkoutDto.Id"/> that the app wrote the workout with, or null for one without.</returns>
+    private async Task<string?> GetClientRecordId(string recordId)
+    {
+        try
+        {
+            var record = await _healthConnectClient.ReadHealthRecord(HealthDataType.ExerciseSession.ToKotlinClass(), recordId);
+            return record is ExerciseSessionRecord exerciseRecord ? exerciseRecord.Metadata.ClientRecordId : null;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogInformation(ex, "Could not read the workout {WorkoutId} before deleting it", recordId);
+            return null;
         }
     }
 
@@ -317,7 +408,15 @@ public partial class HealthWorkoutService
                 "Android HealthWorkoutService: Total elapsed: {TotalElapsed}s, Paused: {Paused}s, Active: {Active}s",
                 totalElapsed, _activeWorkoutSession.TotalPausedSeconds, activeDuration);
 
-            var completedWorkout = _activeWorkoutSession.ToWorkoutDto(HealthDataSdk.GoogleHealthConnect, endTime);
+            var completedWorkout = _activeWorkoutSession.ToWorkoutDto(
+                HealthDataSdk.GoogleHealthConnect,
+                endTime,
+                device: new DeviceDetail
+                {
+                    DeviceType = nameof(HealthDeviceType.Phone),
+                    Manufacturer = Build.Manufacturer,
+                    Model = Build.Model,
+                });
 
             _activeWorkoutSession = null;
 

@@ -23,10 +23,25 @@ public interface IHealthWorkoutService
     Task<WorkoutReadResult> Read(HealthTimeRange activityTime);
 
     /// <summary>
-    /// Writes a workout record to the health data store
+    /// Writes a completed workout to the health data store.
     /// </summary>
+    /// <remarks>
+    /// <para>A workout with an <see cref="WorkoutDto.Id"/> is stored once: writing the same one again, as when a watch
+    /// delivers it twice, replaces what the app wrote before. Health Connect keeps the record's id then, HealthKit
+    /// gives it a new one. A workout with an empty id is a new one each time.</para>
+    /// <para><b>Android:</b> <see cref="WorkoutDto.EnergyBurned"/> and <see cref="WorkoutDto.Distance"/> are records of
+    /// their own in Health Connect. They are written along when the app may write
+    /// <see cref="HealthDataType.ActiveCaloriesBurned"/> and <see cref="HealthDataType.Distance"/>, and left out
+    /// otherwise.</para>
+    /// <para>It never asks for a permission, so it also works while the app is in the background.</para>
+    /// </remarks>
     /// <param name="workout">The workout record to write</param>
-    Task Write(WorkoutDto workout);
+    /// <returns>
+    /// On success the workout's id in the health store, as the only entry of
+    /// <see cref="WriteHealthDataResult.RecordIds"/>. A workout without an <see cref="WorkoutDto.EndTime"/> is
+    /// <see cref="Kebechet.Types.Health.Enums.Errors.WriteHealthDataError.DtoConversionFailed"/>.
+    /// </returns>
+    Task<WriteHealthDataResult> Write(WorkoutDto workout);
 
     /// <summary>
     /// Deletes a workout record from the health data store
@@ -35,6 +50,7 @@ public interface IHealthWorkoutService
     /// <remarks>
     /// Note: You can only delete workout records that were created by your application.
     /// Attempting to delete workouts created by other apps will fail or be ignored by the platform.
+    /// On Android the energy and distance that <see cref="Write"/> stored with the workout are deleted too.
     /// </remarks>
     Task Delete(WorkoutDto workout);
 

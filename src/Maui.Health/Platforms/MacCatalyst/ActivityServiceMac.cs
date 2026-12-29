@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Kebechet.Types.Health.Enums;
+using Kebechet.Types.Health.Enums.Errors;
 using Kebechet.Types.Health.Models;
 using Kebechet.Types.Health.Models.Metrics;
 
@@ -36,16 +37,9 @@ public partial class HealthWorkoutService
         }
     }
 
-    public partial Task Write(WorkoutDto workout)
+    public partial Task<WriteHealthDataResult> Write(WorkoutDto workout)
     {
-        try
-        {
-            return Task.CompletedTask;
-        }
-        catch (Exception)
-        {
-            return Task.CompletedTask;
-        }
+        return Task.FromResult(new WriteHealthDataResult { Error = WriteHealthDataError.NotSupported });
     }
 
     public partial Task Delete(WorkoutDto workout)

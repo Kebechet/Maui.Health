@@ -32,6 +32,12 @@ public class WorkoutDto
     public required DateTimeOffset Timestamp { get; init; }
 
     /// <summary>
+    /// The device that recorded the workout, such as the watch that was worn. On Android a written workout with a device
+    /// counts as recorded during the activity, and one without as typed in by hand.
+    /// </summary>
+    public DeviceDetail? Device { get; init; }
+
+    /// <summary>
     /// How the data was recorded (manual, automatic, etc.)
     /// </summary>
     public string? RecordingMethod { get; init; }

@@ -20,7 +20,7 @@ public enum HealthDataType
     //BoneMass, //not on iOS
     //CervicalMucus,
     //CyclingPedalingCadence,
-    //Distance,
+    Distance, // Note: only the permission for a workout's distance on Android; not on iOS, which has it split to several types
     //ElevationGained,
     ExerciseSession,
     //FloorsClimbed,

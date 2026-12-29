@@ -1,6 +1,7 @@
 using Foundation;
 using HealthKit;
 using Kebechet.Types.Health.Enums;
+using Kebechet.Types.Health.Models;
 using Kebechet.Types.Health.Models.Metrics;
 
 namespace Maui.Health.Platforms.iOS.Extensions;
@@ -51,19 +52,40 @@ internal static class HKWorkoutExtensions
             duration,
             totalEnergyBurned,
             totalDistance,
-            CreateSyncMetadata()
+            dto.Device.ToHKDevice(),
+            CreateSyncMetadata(dto.Id)
         );
     }
 
     /// <summary>
-    /// Metadata for a brand-new workout — a fresh sync identifier at version 1.
+    /// Metadata that names the workout by its own id, so that writing it again replaces it: HealthKit swaps an object
+    /// for one with the same sync identifier and a greater version, which the current time gives.
     /// Mirrors the quantity-sample write path so future update flows can rely on every
     /// SDK-authored workout carrying an <c>HKMetadataKeySyncIdentifier</c>.
+    /// https://developer.apple.com/documentation/healthkit/hkmetadatakeysyncidentifier
     /// </summary>
-    private static NSMutableDictionary<NSString, NSObject> CreateSyncMetadata()
+    private static NSMutableDictionary<NSString, NSObject> CreateSyncMetadata(string workoutId)
         => new()
         {
-            [HKMetadataKey.SyncIdentifier] = new NSString(Guid.NewGuid().ToString()),
-            [HKMetadataKey.SyncVersion] = NSNumber.FromInt32(1),
+            [HKMetadataKey.SyncIdentifier] = new NSString(string.IsNullOrEmpty(workoutId) ? Guid.NewGuid().ToString() : workoutId),
+            [HKMetadataKey.SyncVersion] = NSNumber.FromInt64(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()),
         };
+
+    private static HKDevice? ToHKDevice(this DeviceDetail? deviceDetail)
+    {
+        if (deviceDetail is null)
+        {
+            return null;
+        }
+
+        return new HKDevice(
+            deviceDetail.Name,
+            deviceDetail.Manufacturer,
+            deviceDetail.Model,
+            deviceDetail.HardwareVersion,
+            firmwareVersion: null,
+            deviceDetail.SoftwareVersion,
+            localIdentifier: null,
+            deviceDetail.Id);
+    }
 }

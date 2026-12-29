@@ -1,4 +1,5 @@
 using AndroidX.Health.Connect.Client;
+using Maui.Health.Platforms.Android.Callbacks;
 
 namespace Maui.Health.Platforms.Android.Extensions;
 
@@ -9,6 +10,19 @@ namespace Maui.Health.Platforms.Android.Extensions;
 /// </summary>
 internal static class IHealthConnectClientExtensions
 {
+    /// <summary>
+    /// Every permission Health Connect reports as granted to this app, or null when it could not answer.
+    /// </summary>
+    internal static async Task<HashSet<string>?> GetGrantedPermissions(this IHealthConnectClient healthConnectClient)
+    {
+        var grantedPermissions = await KotlinResolver.ProcessList<Java.Lang.String>(healthConnectClient.PermissionController.GetGrantedPermissions);
+
+        return grantedPermissions?
+            .Select(p => p?.ToString())
+            .OfType<string>()
+            .ToHashSet();
+    }
+
     /// <summary>
     /// Checks if reading health data in the background is supported on this device.
     /// Requires android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND in manifest.

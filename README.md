@@ -32,6 +32,7 @@ Feel free to contribute ❤️
 | **Height** | ✅ HeightRecord | ✅ Height | ✅ [`HeightDto`](src/Maui.Health/Models/Metrics/HeightDto.cs) |
 | **Heart Rate** | ✅ HeartRateRecord | ✅ HeartRate | ✅ [`HeartRateDto`](src/Maui.Health/Models/Metrics/HeartRateDto.cs) |
 | **Active Calories** | ✅ ActiveCaloriesBurnedRecord | ✅ ActiveEnergyBurned | ✅ [`ActiveCaloriesBurnedDto`](src/Maui.Health/Models/Metrics/ActiveCaloriesBurnedDto.cs) |
+| **Distance** | ✅ DistanceRecord | Split into several types | Only written, as part of a [`WorkoutDto`](src/Maui.Health/Models/Metrics/WorkoutDto.cs) |
 | **Exercise Session** | ✅ ExerciseSessionRecord | ✅ Workout | ✅ [`WorkoutDto`](src/Maui.Health/Models/Metrics/WorkoutDto.cs) |
 | **Blood Glucose** | ✅ BloodGlucoseRecord | ✅ BloodGlucose | ❌ N/A |
 | **Body Temperature** | ✅ BodyTemperatureRecord | ✅ BodyTemperature | ❌ N/A |
@@ -422,12 +423,26 @@ public async Task WriteCompletedWorkout()
         StartTime = DateTimeOffset.Now.AddMinutes(-30),
         EndTime = DateTimeOffset.Now,
         EnergyBurned = 250,
-        Distance = 5000 // meters
+        Distance = 5000, // meters
+        Device = new DeviceDetail { DeviceType = "Watch", Manufacturer = "Samsung", Model = "SM-L310" } // leave it out for a workout that the user typed in
     };
 
-    await _healthService.Activity.Write(workout);
+    var result = await _healthService.Activity.Write(workout);
+    if (!result.IsSuccess)
+    {
+        Console.WriteLine($"The workout wasn't written: {result.Error}");
+    }
 }
 ```
+
+- `Write` asks for no permission and returns `PermissionDenied` without one, so it also works in the background. Request
+  the write permission for `HealthDataType.ExerciseSession` beforehand.
+- Writing a workout with the same `Id` again replaces the one before. That way a workout that a watch delivers twice is
+  stored once.
+- **Android** keeps the energy and the distance as records of their own. They are written along when the app may write
+  `HealthDataType.ActiveCaloriesBurned` and `HealthDataType.Distance`, and `Delete` removes them again.
+  `Activity.Read` doesn't return them. iOS has no `HealthDataType.Distance` and reports it as `Unavailable`, so request it
+  only on Android.
 
 #### Live Workout Session (Start/Pause/Resume/End)
 

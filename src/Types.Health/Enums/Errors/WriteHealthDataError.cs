@@ -2,7 +2,7 @@ namespace Kebechet.Types.Health.Enums.Errors;
 
 /// <summary>
 /// Errors that can occur when writing health data via
-/// <c>IHealthService.WriteHealthData</c>.
+/// <c>IHealthService.WriteHealthData</c> or a workout via <c>IHealthWorkoutService.Write</c>.
 /// </summary>
 public enum WriteHealthDataError
 {

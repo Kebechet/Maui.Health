@@ -21,7 +21,7 @@ internal static class HealthDataTypeExtensions
             //HealthDataType.BoneMass => typeof(BoneMassRecord),
             //HealthDataType.CervicalMucus => typeof(CervicalMucusRecord),
             //HealthDataType.CyclingPedalingCadence => typeof(CyclingPedalingCadenceRecord),
-            //HealthDataType.Distance => typeof(DistanceRecord),
+            HealthDataType.Distance => typeof(DistanceRecord),
             //HealthDataType.ElevationGained => typeof(ElevationGainedRecord),
             HealthDataType.ExerciseSession => typeof(ExerciseSessionRecord),
             //HealthDataType.FloorsClimbed => typeof(FloorsClimbedRecord),

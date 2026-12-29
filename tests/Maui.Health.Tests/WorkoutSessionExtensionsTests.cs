@@ -103,6 +103,7 @@ public class WorkoutSessionExtensionsTests
             AverageHeartRate = 145,
             MaxHeartRate = 180,
             MinHeartRate = 90,
+            Device = new DeviceDetail { DeviceType = "Watch" },
         };
 
         // Act
@@ -114,6 +115,7 @@ public class WorkoutSessionExtensionsTests
         Assert.Equal(145, dto.AverageHeartRate);
         Assert.Equal(180, dto.MaxHeartRate);
         Assert.Equal(90, dto.MinHeartRate);
+        Assert.Equal("Watch", dto.Device?.DeviceType);
     }
 
     [Fact]

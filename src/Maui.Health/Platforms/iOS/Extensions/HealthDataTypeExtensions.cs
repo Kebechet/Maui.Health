@@ -37,7 +37,7 @@ internal static class HealthDataTypeExtensions
             //HealthDataType.BoneMass => HKQuantityTypeIdentifier.bone,//not on iOS
             //HealthDataType.CervicalMucus => ,//a category type on iOS: cervicalMucusQuality
             //HealthDataType.CyclingPedalingCadence => HKQuantityTypeIdentifier.CyclingCadence,//only iOS17+
-            //HealthDataType.Distance => HKQuantityTypeIdentifier.distance,//iOS has it split to several types
+            //HealthDataType.Distance => HKQuantityTypeIdentifier.distance,//iOS has it split to several types, and a workout needs none of them for its distance
             //HealthDataType.ElevationGained => HKQuantityTypeIdentifier.ele,//not on iOS
             HealthDataType.ExerciseSession => HKQuantityTypeIdentifier.AppleExerciseTime,
             //HealthDataType.FloorsClimbed => HKQuantityTypeIdentifier.FlightsClimbed,

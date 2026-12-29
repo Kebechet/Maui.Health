@@ -21,6 +21,7 @@ public static class WorkoutSessionExtensions
     /// <param name="averageHeartRate">Optional average heart rate in BPM</param>
     /// <param name="maxHeartRate">Optional max heart rate in BPM</param>
     /// <param name="minHeartRate">Optional min heart rate in BPM</param>
+    /// <param name="device">Optional device that recorded the workout</param>
     /// <returns>A WorkoutDto representing the completed workout</returns>
     public static WorkoutDto ToWorkoutDto(
         this WorkoutSession session,
@@ -30,7 +31,8 @@ public static class WorkoutSessionExtensions
         double? distance = null,
         double? averageHeartRate = null,
         double? maxHeartRate = null,
-        double? minHeartRate = null)
+        double? minHeartRate = null,
+        DeviceDetail? device = null)
     {
         var actualEndTime = endTime ?? DateTimeOffset.UtcNow;
 
@@ -53,6 +55,7 @@ public static class WorkoutSessionExtensions
             AverageHeartRate = averageHeartRate,
             MaxHeartRate = maxHeartRate,
             MinHeartRate = minHeartRate,
+            Device = device,
             // Store pause/resume metadata
             Metadata = new Dictionary<string, object>
             {
@@ -112,7 +115,8 @@ public static class WorkoutSessionExtensions
             existingWorkout.Distance,
             existingWorkout.AverageHeartRate,
             existingWorkout.MaxHeartRate,
-            existingWorkout.MinHeartRate
+            existingWorkout.MinHeartRate,
+            existingWorkout.Device
         );
     }
 }

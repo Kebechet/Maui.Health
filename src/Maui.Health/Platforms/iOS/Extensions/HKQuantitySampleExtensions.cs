@@ -38,7 +38,7 @@ internal static class HKQuantitySampleExtensions
         };
     }
 
-    private static DeviceDetail? CreateDeviceDetail(HKDevice? sampleDevice)
+    internal static DeviceDetail? CreateDeviceDetail(HKDevice? sampleDevice)
     {
         if (sampleDevice is null)
         {

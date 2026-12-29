@@ -160,6 +160,7 @@ internal static class HKWorkoutActivityTypeExtensions
             Id = workout.Uuid.ToString(),
             DataOrigin = workout.SourceRevision?.Source?.BundleIdentifier,
             DataSdk = HealthDataSdk.AppleHealthKit,
+            Device = HKQuantitySampleExtensions.CreateDeviceDetail(workout.Device),
             Timestamp = startTime,
             ActivityType = activityType,
             StartTime = startTime,
