@@ -487,6 +487,84 @@ public class WorkoutTracker
 }
 ```
 
+#### A Workout on the Apple Watch, Live on the iPhone
+
+From iOS 17 an iPhone app can show a workout while it runs on the watch, and pause, resume or end it. Your watch app shares it
+with [`startMirroringToCompanionDevice`](https://developer.apple.com/documentation/healthkit/building-a-multidevice-workout-app).
+Let the library wait for it as soon as the app starts, because iOS starts the app in the background for the workout:
+
+```csharp
+var app = builder.Build();
+app.Services.GetRequiredService<IHealthService>().MirroredWorkouts.Listen();
+return app;
+```
+
+```csharp
+public sealed class WatchWorkoutViewModel : IDisposable
+{
+    private readonly IMirroredWorkoutService _mirroredWorkouts;
+    private MirroredWorkout? _workout;
+
+    public WatchWorkoutViewModel(IHealthService healthService)
+    {
+        _mirroredWorkouts = healthService.MirroredWorkouts;
+        _mirroredWorkouts.Started += OnStarted;
+        Show(_mirroredWorkouts.Current); // the workout may be older than the page
+    }
+
+    public void Pause() => _workout?.Pause();
+
+    public void End() => _workout?.End(); // the watch saves the workout
+
+    public void Dispose()
+    {
+        _mirroredWorkouts.Started -= OnStarted;
+        Show(null);
+    }
+
+    private void OnStarted(object? sender, MirroredWorkout workout) => Show(workout);
+
+    private void Show(MirroredWorkout? workout)
+    {
+        if (_workout is not null)
+        {
+            _workout.StateChanged -= OnStateChanged;
+            _workout.DataReceived -= OnDataReceived;
+            _workout.Disconnected -= OnDisconnected;
+        }
+
+        _workout = workout;
+
+        if (_workout is not null)
+        {
+            _workout.StateChanged += OnStateChanged;
+            _workout.DataReceived += OnDataReceived;
+            _workout.Disconnected += OnDisconnected;
+        }
+    }
+
+    private void OnStateChanged(object? sender, EventArgs e) => MainThread.BeginInvokeOnMainThread(Refresh);
+
+    private void OnDataReceived(object? sender, byte[] data)
+    {
+        // Whatever your watch app sends, for example its heart rate as JSON.
+    }
+
+    private void OnDisconnected(object? sender, EventArgs e) => MainThread.BeginInvokeOnMainThread(Refresh);
+
+    private void Refresh()
+    {
+    }
+}
+```
+
+- The events come on a background thread.
+- The app needs the write permission for `HealthDataType.ExerciseSession`.
+- When the watch is out of reach, `Disconnected` is raised and the workout goes on there. Once it is back, `Started` is
+  raised again with a new `MirroredWorkout`.
+- Don't write the workout on the iPhone: the watch saves it, and it comes to the Health app by itself.
+- On Android `IsSupported` is false and nothing happens: Wear OS has no such session.
+
 #### Duplicate Detection
 
 When users track workouts from both your app and a smartwatch, duplicates can occur. The `FindDuplicates` method identifies these by matching:
