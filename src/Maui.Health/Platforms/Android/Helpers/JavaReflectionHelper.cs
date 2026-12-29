@@ -637,15 +637,7 @@ internal static class JavaReflectionHelper
                 continue;
             }
 
-            double numericValue = 0;
-            if (value is Java.Lang.Number number)
-            {
-                numericValue = number.DoubleValue();
-            }
-            else
-            {
-                numericValue = value.ExtractEnergyValue();
-            }
+            var numericValue = value.ExtractAggregateNumber();
 
             var bucketStart = startInstant is not null
                 ? DateTimeOffset.FromUnixTimeMilliseconds(startInstant.ToEpochMilli())
@@ -776,15 +768,7 @@ internal static class JavaReflectionHelper
                 continue;
             }
 
-            double numericValue = 0;
-            if (value is Java.Lang.Number number)
-            {
-                numericValue = number.DoubleValue();
-            }
-            else
-            {
-                numericValue = value.ExtractEnergyValue();
-            }
+            var numericValue = value.ExtractAggregateNumber();
 
             var bucketStart = ToDateTimeOffsetInZone(startLdtFromBucket, timeZone, timeRange.StartTime);
             var bucketEnd = ToDateTimeOffsetInZone(endLdtFromBucket, timeZone, timeRange.EndTime);

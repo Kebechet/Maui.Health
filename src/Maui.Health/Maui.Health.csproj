@@ -67,6 +67,7 @@ FIXED
 • Android (#70): written timestamps keep their milliseconds.
 • Android 13 and older (#70): updating a heart rate record kept its old values next to the new ones.
 • Android (#71): a workout with a Device is stored as recorded during the activity instead of typed in by hand.
+• Android (#75): an aggregated weight was 1,000 times too small.
 
 PREVIOUS RELEASE — v7.0.3: fixes a crash when a permission request is refused on Android 13 and older.
 
