@@ -60,6 +60,7 @@ NEW
 • HealthDataType.Distance (#71): the permission for a workout's distance on Android; Unavailable on iOS.
 • WorkoutDto.Device (#71): the device that recorded a workout, read and written on both platforms.
 • iOS 17+ (#72): IHealthService.MirroredWorkouts shows a workout that runs on the Apple Watch, and pauses, resumes or ends it.
+• RestingHeartRateDto, OxygenSaturationDto and HydrationDto (#69): read, write, update and delete, and totals of water.
 
 FIXED
 • Heart rate (#70): a record with many values, such as a watch workout, came back as its first value (Android) or average (iOS) only.

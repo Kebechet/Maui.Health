@@ -34,6 +34,9 @@ internal static class HKQuantitySampleExtensions
             nameof(ActiveCaloriesBurnedDto) => sample.ToActiveCaloriesBurnedDto() as TDto,
             nameof(BodyFatDto) => sample.ToBodyFatDto() as TDto,
             nameof(Vo2MaxDto) => sample.ToVo2MaxDto() as TDto,
+            nameof(RestingHeartRateDto) => sample.ToRestingHeartRateDto() as TDto,
+            nameof(OxygenSaturationDto) => sample.ToOxygenSaturationDto() as TDto,
+            nameof(HydrationDto) => sample.ToHydrationDto() as TDto,
             _ => null
         };
     }
@@ -236,6 +239,58 @@ internal static class HKQuantitySampleExtensions
         };
     }
 
+    public static RestingHeartRateDto ToRestingHeartRateDto(this HKQuantitySample sample)
+    {
+        var timestamp = sample.ToRecordingDateTimeOffset(sample.StartDate);
+
+        return new RestingHeartRateDto
+        {
+            Id = sample.Uuid.ToString(),
+            DataOrigin = sample.SourceRevision?.Source?.BundleIdentifier,
+            DataSdk = HealthDataSdk.AppleHealthKit,
+            Device = CreateDeviceDetail(sample.Device),
+            Timestamp = timestamp,
+            BeatsPerMinute = sample.Quantity.GetDoubleValue(_beatsPerMinute),
+            Unit = Units.BeatsPerMinute
+        };
+    }
+
+    public static OxygenSaturationDto ToOxygenSaturationDto(this HKQuantitySample sample)
+    {
+        var decimalValue = sample.Quantity.GetDoubleValue(HKUnit.Percent); // HKUnit.Percent is 0-1
+        var timestamp = sample.ToRecordingDateTimeOffset(sample.StartDate);
+
+        return new OxygenSaturationDto
+        {
+            Id = sample.Uuid.ToString(),
+            DataOrigin = sample.SourceRevision?.Source?.BundleIdentifier,
+            DataSdk = HealthDataSdk.AppleHealthKit,
+            Device = CreateDeviceDetail(sample.Device),
+            Timestamp = timestamp,
+            Percentage = Ratio.FromDecimalFractions(decimalValue).Percent,
+            Unit = Units.Percent
+        };
+    }
+
+    public static HydrationDto ToHydrationDto(this HKQuantitySample sample)
+    {
+        var startTime = sample.ToRecordingDateTimeOffset(sample.StartDate);
+        var endTime = sample.ToRecordingDateTimeOffset(sample.EndDate);
+
+        return new HydrationDto
+        {
+            Id = sample.Uuid.ToString(),
+            DataOrigin = sample.SourceRevision?.Source?.BundleIdentifier,
+            DataSdk = HealthDataSdk.AppleHealthKit,
+            Device = CreateDeviceDetail(sample.Device),
+            Timestamp = startTime,
+            Volume = sample.Quantity.GetDoubleValue(HKUnit.Liter),
+            Unit = Units.Liter,
+            StartTime = startTime,
+            EndTime = endTime
+        };
+    }
+
     /// <summary>
     /// Converts an <see cref="IHealthWritable"/> DTO to an <see cref="HKObject"/> for a fresh write.
     /// Every produced sample carries a new sync identifier at version 1, so a later
@@ -252,6 +307,9 @@ internal static class HKQuantitySampleExtensions
             HeartRateWriteData heartRateWrite => heartRateWrite.ToHKQuantitySample(),
             BodyFatWriteData bodyFatWrite => bodyFatWrite.ToHKQuantitySample(),
             Vo2MaxWriteData vo2MaxWrite => vo2MaxWrite.ToHKQuantitySample(),
+            RestingHeartRateWriteData restingHeartRateWrite => restingHeartRateWrite.ToHKQuantitySample(),
+            OxygenSaturationWriteData oxygenSaturationWrite => oxygenSaturationWrite.ToHKQuantitySample(),
+            HydrationWriteData hydrationWrite => hydrationWrite.ToHKQuantitySample(),
             _ => throw new NotImplementedException($"DTO type {dto.GetType().Name} is not implemented for write operation")
         };
     }
@@ -274,6 +332,9 @@ internal static class HKQuantitySampleExtensions
             HeartRateWriteData heartRateWrite => heartRateWrite.ToHKQuantitySample(metadata),
             BodyFatWriteData bodyFatWrite => bodyFatWrite.ToHKQuantitySample(metadata),
             Vo2MaxWriteData vo2MaxWrite => vo2MaxWrite.ToHKQuantitySample(metadata),
+            RestingHeartRateWriteData restingHeartRateWrite => restingHeartRateWrite.ToHKQuantitySample(metadata),
+            OxygenSaturationWriteData oxygenSaturationWrite => oxygenSaturationWrite.ToHKQuantitySample(metadata),
+            HydrationWriteData hydrationWrite => hydrationWrite.ToHKQuantitySample(metadata),
             _ => throw new NotImplementedException($"DTO type {dto.GetType().Name} is not implemented for write operation")
         };
     }
@@ -485,5 +546,42 @@ internal static class HKQuantitySampleExtensions
         var date = dto.Timestamp.ToNSDate();
 
         return HKQuantitySample.FromType(quantityType, quantity, date, date, metadata);
+    }
+
+    public static HKQuantitySample ToHKQuantitySample(this RestingHeartRateWriteData dto)
+        => dto.ToHKQuantitySample(CreateSyncMetadata());
+
+    public static HKQuantitySample ToHKQuantitySample(this RestingHeartRateWriteData dto, NSDictionary metadata)
+    {
+        var quantityType = HKQuantityType.Create(HKQuantityTypeIdentifier.RestingHeartRate)!;
+        var quantity = HKQuantity.FromQuantity(_beatsPerMinute, dto.BeatsPerMinute);
+        var date = dto.Timestamp.ToNSDate();
+
+        return HKQuantitySample.FromType(quantityType, quantity, date, date, metadata);
+    }
+
+    public static HKQuantitySample ToHKQuantitySample(this OxygenSaturationWriteData dto)
+        => dto.ToHKQuantitySample(CreateSyncMetadata());
+
+    public static HKQuantitySample ToHKQuantitySample(this OxygenSaturationWriteData dto, NSDictionary metadata)
+    {
+        var quantityType = HKQuantityType.Create(HKQuantityTypeIdentifier.OxygenSaturation)!;
+        var quantity = HKQuantity.FromQuantity(HKUnit.Percent, dto.Percentage / 100.0);
+        var date = dto.Timestamp.ToNSDate();
+
+        return HKQuantitySample.FromType(quantityType, quantity, date, date, metadata);
+    }
+
+    public static HKQuantitySample ToHKQuantitySample(this HydrationWriteData dto)
+        => dto.ToHKQuantitySample(CreateSyncMetadata());
+
+    public static HKQuantitySample ToHKQuantitySample(this HydrationWriteData dto, NSDictionary metadata)
+    {
+        var quantityType = HKQuantityType.Create(HKQuantityTypeIdentifier.DietaryWater)!;
+        var quantity = HKQuantity.FromQuantity(HKUnit.Liter, dto.Volume);
+        var startDate = dto.StartTime.ToNSDate();
+        var endDate = dto.EndTime.ToNSDate();
+
+        return HKQuantitySample.FromType(quantityType, quantity, startDate, endDate, metadata);
     }
 }

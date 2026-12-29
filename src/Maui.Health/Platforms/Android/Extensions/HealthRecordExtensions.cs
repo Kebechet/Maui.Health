@@ -61,6 +61,9 @@ internal static class HealthRecordExtensions
             nameof(HeartRateDto) => record.ToHeartRateDto() as TDto,
             nameof(BodyFatDto) => record.ToBodyFatDto() as TDto,
             nameof(Vo2MaxDto) => record.ToVo2MaxDto() as TDto,
+            nameof(RestingHeartRateDto) => record.ToRestingHeartRateDto() as TDto,
+            nameof(OxygenSaturationDto) => record.ToOxygenSaturationDto() as TDto,
+            nameof(HydrationDto) => record.ToHydrationDto() as TDto,
             //nameof(BloodPressureDto) => record.ToBloodPressureDto() as TDto,
             _ => null
         };
@@ -265,6 +268,72 @@ internal static class HealthRecordExtensions
             Timestamp = timestamp,
             Value = value,
             Unit = Units.Vo2Max
+        };
+    }
+
+    public static RestingHeartRateDto? ToRestingHeartRateDto(this Java.Lang.Object record)
+    {
+        if (record is not RestingHeartRateRecord restingHeartRateRecord)
+        {
+            return null;
+        }
+
+        var timestamp = restingHeartRateRecord.Time.ToDateTimeOffset().RebaseToOffset(restingHeartRateRecord.ZoneOffset.ToTimeSpan());
+
+        return new RestingHeartRateDto
+        {
+            Id = restingHeartRateRecord.Metadata.Id,
+            DataOrigin = restingHeartRateRecord.Metadata.DataOrigin.PackageName,
+            DataSdk = HealthDataSdk.GoogleHealthConnect,
+            Device = CreateDeviceDetail(restingHeartRateRecord.Metadata.Device),
+            Timestamp = timestamp,
+            BeatsPerMinute = restingHeartRateRecord.BeatsPerMinute,
+            Unit = Units.BeatsPerMinute
+        };
+    }
+
+    public static OxygenSaturationDto? ToOxygenSaturationDto(this Java.Lang.Object record)
+    {
+        if (record is not OxygenSaturationRecord oxygenSaturationRecord)
+        {
+            return null;
+        }
+
+        var timestamp = oxygenSaturationRecord.Time.ToDateTimeOffset().RebaseToOffset(oxygenSaturationRecord.ZoneOffset.ToTimeSpan());
+
+        return new OxygenSaturationDto
+        {
+            Id = oxygenSaturationRecord.Metadata.Id,
+            DataOrigin = oxygenSaturationRecord.Metadata.DataOrigin.PackageName,
+            DataSdk = HealthDataSdk.GoogleHealthConnect,
+            Device = CreateDeviceDetail(oxygenSaturationRecord.Metadata.Device),
+            Timestamp = timestamp,
+            Percentage = oxygenSaturationRecord.Percentage.Value,
+            Unit = Units.Percent
+        };
+    }
+
+    public static HydrationDto? ToHydrationDto(this Java.Lang.Object record)
+    {
+        if (record is not HydrationRecord hydrationRecord)
+        {
+            return null;
+        }
+
+        var startTime = hydrationRecord.StartTime.ToDateTimeOffset().RebaseToOffset(hydrationRecord.StartZoneOffset.ToTimeSpan());
+        var endTime = hydrationRecord.EndTime.ToDateTimeOffset().RebaseToOffset(hydrationRecord.EndZoneOffset.ToTimeSpan());
+
+        return new HydrationDto
+        {
+            Id = hydrationRecord.Metadata.Id,
+            DataOrigin = hydrationRecord.Metadata.DataOrigin.PackageName,
+            DataSdk = HealthDataSdk.GoogleHealthConnect,
+            Device = CreateDeviceDetail(hydrationRecord.Metadata.Device),
+            Timestamp = startTime,
+            Volume = hydrationRecord.Volume.Liters,
+            Unit = Units.Liter,
+            StartTime = startTime,
+            EndTime = endTime
         };
     }
 
@@ -570,6 +639,9 @@ internal static class HealthRecordExtensions
             HeartRateWriteData heartRateWrite => heartRateWrite.ToHeartRateRecord(recordId),
             BodyFatWriteData bodyFatWrite => bodyFatWrite.ToBodyFatRecord(recordId),
             Vo2MaxWriteData vo2MaxWrite => vo2MaxWrite.ToVo2MaxRecord(recordId),
+            RestingHeartRateWriteData restingHeartRateWrite => restingHeartRateWrite.ToRestingHeartRateRecord(recordId),
+            OxygenSaturationWriteData oxygenSaturationWrite => oxygenSaturationWrite.ToOxygenSaturationRecord(recordId),
+            HydrationWriteData hydrationWrite => hydrationWrite.ToHydrationRecord(recordId),
             _ => null
         };
     }
@@ -809,6 +881,40 @@ internal static class HealthRecordExtensions
             BuildManualEntryMetadata(recordId),
             dto.Value,
             measurementMethodOther
+        );
+    }
+
+    public static RestingHeartRateRecord ToRestingHeartRateRecord(this RestingHeartRateWriteData dto, string? recordId = null)
+    {
+        return new RestingHeartRateRecord(
+            dto.Timestamp.ToJavaInstant()!,
+            ZoneOffsetExtensions.GetCurrent(),
+            (long)Math.Round(dto.BeatsPerMinute, MidpointRounding.AwayFromZero),
+            BuildManualEntryMetadata(recordId)
+        );
+    }
+
+    public static OxygenSaturationRecord ToOxygenSaturationRecord(this OxygenSaturationWriteData dto, string? recordId = null)
+    {
+        return new OxygenSaturationRecord(
+            dto.Timestamp.ToJavaInstant()!,
+            ZoneOffsetExtensions.GetCurrent(),
+            new Percentage(dto.Percentage),
+            BuildManualEntryMetadata(recordId)
+        );
+    }
+
+    public static HydrationRecord ToHydrationRecord(this HydrationWriteData dto, string? recordId = null)
+    {
+        var offset = ZoneOffsetExtensions.GetCurrent();
+
+        return new HydrationRecord(
+            dto.StartTime.ToJavaInstant()!,
+            offset,
+            dto.EndTime.ToJavaInstant()!,
+            offset,
+            Volume.InvokeLiters(dto.Volume),
+            BuildManualEntryMetadata(recordId)
         );
     }
 }
