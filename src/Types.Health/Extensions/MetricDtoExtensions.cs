@@ -33,6 +33,9 @@ public static class MetricDtoExtensions
             nameof(WorkoutDto) => HealthDataType.ExerciseSession,
             nameof(BodyFatDto) => HealthDataType.BodyFat,
             nameof(Vo2MaxDto) => HealthDataType.Vo2Max,
+            nameof(RestingHeartRateDto) => HealthDataType.RestingHeartRate,
+            nameof(OxygenSaturationDto) => HealthDataType.OxygenSaturation,
+            nameof(HydrationDto) => HealthDataType.Hydration,
             //nameof(BloodPressureDto) => HealthDataType.BloodPressure,
             _ => throw new NotSupportedException($"DTO type {typeof(TDto).Name} is not supported")
         };
@@ -52,6 +55,9 @@ public static class MetricDtoExtensions
             nameof(HeartRateWriteData) => HealthDataType.HeartRate,
             nameof(BodyFatWriteData) => HealthDataType.BodyFat,
             nameof(Vo2MaxWriteData) => HealthDataType.Vo2Max,
+            nameof(RestingHeartRateWriteData) => HealthDataType.RestingHeartRate,
+            nameof(OxygenSaturationWriteData) => HealthDataType.OxygenSaturation,
+            nameof(HydrationWriteData) => HealthDataType.Hydration,
             //nameof(BloodPressureWriteData) => HealthDataType.BloodPressure,
             _ => throw new NotSupportedException($"Write DTO type {typeof(TDto).Name} is not supported")
         };

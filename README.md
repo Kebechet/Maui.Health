@@ -36,14 +36,14 @@ Feel free to contribute ❤️
 | **Exercise Session** | ✅ ExerciseSessionRecord | ✅ Workout | ✅ [`WorkoutDto`](src/Maui.Health/Models/Metrics/WorkoutDto.cs) |
 | **Blood Glucose** | ✅ BloodGlucoseRecord | ✅ BloodGlucose | ❌ N/A |
 | **Body Temperature** | ✅ BodyTemperatureRecord | ✅ BodyTemperature | ❌ N/A |
-| **Oxygen Saturation** | ✅ OxygenSaturationRecord | ✅ OxygenSaturation | ❌ N/A |
+| **Oxygen Saturation** | ✅ OxygenSaturationRecord | ✅ OxygenSaturation | ✅ [`OxygenSaturationDto`](src/Types.Health/Models/Metrics/OxygenSaturationDto.cs) |
 | **Respiratory Rate** | ✅ RespiratoryRateRecord | ✅ RespiratoryRate | ❌ N/A |
 | **Basal Metabolic Rate** | ✅ BasalMetabolicRateRecord | ✅ BasalEnergyBurned | ❌ N/A |
 | **Body Fat** | ✅ BodyFatRecord | ✅ BodyFatPercentage | ✅ [`BodyFatDto`](src/Maui.Health/Models/Metrics/BodyFatDto.cs) |
 | **Lean Body Mass** | ✅ LeanBodyMassRecord | ✅ LeanBodyMass | ❌ N/A |
-| **Hydration** | ✅ HydrationRecord | ✅ DietaryWater | ❌ N/A |
+| **Hydration** | ✅ HydrationRecord | ✅ DietaryWater | ✅ [`HydrationDto`](src/Types.Health/Models/Metrics/HydrationDto.cs) |
 | **VO2 Max** | ✅ Vo2MaxRecord | ✅ VO2Max | ✅ [`Vo2MaxDto`](src/Maui.Health/Models/Metrics/Vo2MaxDto.cs) |
-| **Resting Heart Rate** | ✅ RestingHeartRateRecord | ✅ RestingHeartRate | ❌ N/A |
+| **Resting Heart Rate** | ✅ RestingHeartRateRecord | ✅ RestingHeartRate | ✅ [`RestingHeartRateDto`](src/Types.Health/Models/Metrics/RestingHeartRateDto.cs) |
 | **Heart Rate Variability** | ✅ HeartRateVariabilityRmssdRecord | ✅ HeartRateVariabilitySdnn (another statistic, not comparable) | ❌ N/A |
 | **Blood Pressure** | ✅ BloodPressureRecord | ✅ Split into Systolic/Diastolic | 🚧 WIP (commented out) |
 

@@ -1,6 +1,8 @@
 using Kebechet.Types.Health.Enums;
 using Kebechet.Types.Health.Extensions;
+using Kebechet.Types.Health.Models;
 using Kebechet.Types.Health.Models.Metrics;
+using Kebechet.Types.Health.Models.Metrics.Write;
 using Xunit;
 
 namespace Maui.Health.Tests;
@@ -54,5 +56,43 @@ public class MetricDtoExtensionsTests
 
         // Assert
         Assert.Equal(42.7, total);
+    }
+
+    [Fact]
+    public void GetRequiredPermission_EachReadableType_AsksToReadIt()
+    {
+        // Act
+        HealthPermissionDto[] permissions =
+        [
+            MetricDtoExtensions.GetRequiredPermission<StepsDto>(),
+            MetricDtoExtensions.GetRequiredPermission<RestingHeartRateDto>(),
+            MetricDtoExtensions.GetRequiredPermission<OxygenSaturationDto>(),
+            MetricDtoExtensions.GetRequiredPermission<HydrationDto>(),
+        ];
+
+        // Assert
+        Assert.Equal(
+            [HealthDataType.Steps, HealthDataType.RestingHeartRate, HealthDataType.OxygenSaturation, HealthDataType.Hydration],
+            permissions.Select(x => x.HealthDataType));
+        Assert.All(permissions, x => Assert.Equal(PermissionType.Read, x.PermissionType));
+    }
+
+    [Fact]
+    public void GetRequiredWritePermission_EachWritableType_AsksToWriteIt()
+    {
+        // Act
+        HealthPermissionDto[] permissions =
+        [
+            MetricDtoExtensions.GetRequiredWritePermission<StepsWriteData>(),
+            MetricDtoExtensions.GetRequiredWritePermission<RestingHeartRateWriteData>(),
+            MetricDtoExtensions.GetRequiredWritePermission<OxygenSaturationWriteData>(),
+            MetricDtoExtensions.GetRequiredWritePermission<HydrationWriteData>(),
+        ];
+
+        // Assert
+        Assert.Equal(
+            [HealthDataType.Steps, HealthDataType.RestingHeartRate, HealthDataType.OxygenSaturation, HealthDataType.Hydration],
+            permissions.Select(x => x.HealthDataType));
+        Assert.All(permissions, x => Assert.Equal(PermissionType.Write, x.PermissionType));
     }
 }
