@@ -43,6 +43,7 @@ Feel free to contribute ❤️
 | **Lean Body Mass** | ✅ LeanBodyMassRecord | ✅ LeanBodyMass | ❌ N/A |
 | **Hydration** | ✅ HydrationRecord | ✅ DietaryWater | ✅ [`HydrationDto`](src/Types.Health/Models/Metrics/HydrationDto.cs) |
 | **Mindfulness Session** | ✅ MindfulnessSessionRecord, only on devices with a newer Health Connect | ✅ MindfulSession | ✅ [`MindfulnessSessionDto`](src/Types.Health/Models/Metrics/MindfulnessSessionDto.cs) |
+| **Sleep Session** | ✅ SleepSessionRecord | ✅ SleepAnalysis, with its samples put together to sessions | ✅ [`SleepSessionDto`](src/Types.Health/Models/Metrics/SleepSessionDto.cs) |
 | **VO2 Max** | ✅ Vo2MaxRecord | ✅ VO2Max | ✅ [`Vo2MaxDto`](src/Maui.Health/Models/Metrics/Vo2MaxDto.cs) |
 | **Resting Heart Rate** | ✅ RestingHeartRateRecord | ✅ RestingHeartRate | ✅ [`RestingHeartRateDto`](src/Types.Health/Models/Metrics/RestingHeartRateDto.cs) |
 | **Heart Rate Variability** | ✅ HeartRateVariabilityRmssdRecord | ✅ HeartRateVariabilitySdnn (another statistic, not comparable) | ❌ N/A |

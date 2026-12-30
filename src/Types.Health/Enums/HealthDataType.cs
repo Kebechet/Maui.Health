@@ -42,7 +42,7 @@ public enum HealthDataType
     RestingHeartRate,
     //SexualActivity,
     //SkinTemperature, // couldnt find corrent using in AndroidX binding - probably old one
-    //SleepSession,
+    SleepSession,
     //Speed,
     //StepsCadence,
     Steps,

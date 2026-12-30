@@ -65,6 +65,7 @@ internal static class HealthRecordExtensions
             nameof(OxygenSaturationDto) => record.ToOxygenSaturationDto() as TDto,
             nameof(HydrationDto) => record.ToHydrationDto() as TDto,
             nameof(MindfulnessSessionDto) => record.ToMindfulnessSessionDto() as TDto,
+            nameof(SleepSessionDto) => record.ToSleepSessionDto() as TDto,
             //nameof(BloodPressureDto) => record.ToBloodPressureDto() as TDto,
             _ => null
         };
@@ -388,6 +389,53 @@ internal static class HealthRecordExtensions
         };
     }
 
+    public static SleepSessionDto? ToSleepSessionDto(this Java.Lang.Object record)
+    {
+        if (record is not SleepSessionRecord sleepSessionRecord)
+        {
+            return null;
+        }
+
+        var startOffset = sleepSessionRecord.StartZoneOffset.ToTimeSpan();
+        var startTime = sleepSessionRecord.StartTime.ToDateTimeOffset().RebaseToOffset(startOffset);
+        var endTime = sleepSessionRecord.EndTime.ToDateTimeOffset().RebaseToOffset(sleepSessionRecord.EndZoneOffset.ToTimeSpan());
+        var stages = sleepSessionRecord.Stages.Select(x => new SleepStage
+        {
+            StartTime = x.StartTime.ToDateTimeOffset().RebaseToOffset(startOffset),
+            EndTime = x.EndTime.ToDateTimeOffset().RebaseToOffset(startOffset),
+            Type = ToSleepStageType(x.GetStage())
+        });
+
+        return new SleepSessionDto
+        {
+            Id = sleepSessionRecord.Metadata.Id,
+            DataOrigin = sleepSessionRecord.Metadata.DataOrigin.PackageName,
+            DataSdk = HealthDataSdk.GoogleHealthConnect,
+            Device = CreateDeviceDetail(sleepSessionRecord.Metadata.Device),
+            Timestamp = startTime,
+            StartTime = startTime,
+            EndTime = endTime,
+            Title = sleepSessionRecord.Title,
+            Notes = sleepSessionRecord.Notes,
+            Stages = [.. stages.OrderBy(x => x.StartTime)]
+        };
+    }
+
+    private static SleepStageType ToSleepStageType(int stage)
+    {
+        return stage switch
+        {
+            SleepSessionRecord.StageTypeAwake => SleepStageType.Awake,
+            SleepSessionRecord.StageTypeAwakeInBed => SleepStageType.AwakeInBed,
+            SleepSessionRecord.StageTypeOutOfBed => SleepStageType.OutOfBed,
+            SleepSessionRecord.StageTypeSleeping => SleepStageType.Sleeping,
+            SleepSessionRecord.StageTypeLight => SleepStageType.Light,
+            SleepSessionRecord.StageTypeDeep => SleepStageType.Deep,
+            SleepSessionRecord.StageTypeRem => SleepStageType.Rem,
+            _ => SleepStageType.Unknown
+        };
+    }
+
     //public static BloodPressureDto? ToBloodPressureDto(this Java.Lang.Object record)
     //{
     //    if (record is not BloodPressureRecord bpRecord)
@@ -694,6 +742,7 @@ internal static class HealthRecordExtensions
             OxygenSaturationWriteData oxygenSaturationWrite => oxygenSaturationWrite.ToOxygenSaturationRecord(recordId),
             HydrationWriteData hydrationWrite => hydrationWrite.ToHydrationRecord(recordId),
             MindfulnessSessionWriteData mindfulnessSessionWrite => mindfulnessSessionWrite.ToMindfulnessSessionRecord(recordId),
+            SleepSessionWriteData sleepSessionWrite => sleepSessionWrite.ToSleepSessionRecord(recordId),
             _ => null
         };
     }
@@ -996,6 +1045,41 @@ internal static class HealthRecordExtensions
             MindfulnessSessionType.Movement => MindfulnessSessionRecord.MindfulnessSessionTypeMovement,
             MindfulnessSessionType.Unguided => MindfulnessSessionRecord.MindfulnessSessionTypeUnguided,
             _ => MindfulnessSessionRecord.MindfulnessSessionTypeUnknown
+        };
+    }
+
+    public static SleepSessionRecord ToSleepSessionRecord(this SleepSessionWriteData dto, string? recordId = null)
+    {
+        var offset = ZoneOffsetExtensions.GetCurrent();
+        var stages = dto.Stages.Select(x => new SleepSessionRecord.Stage(
+            x.StartTime.ToJavaInstant()!,
+            x.EndTime.ToJavaInstant()!,
+            ToAndroidSleepStage(x.Type)));
+
+        return new SleepSessionRecord(
+            dto.StartTime.ToJavaInstant()!,
+            offset,
+            dto.EndTime.ToJavaInstant()!,
+            offset,
+            BuildManualEntryMetadata(recordId),
+            dto.Title,
+            dto.Notes,
+            stages.ToList()
+        );
+    }
+
+    private static int ToAndroidSleepStage(SleepStageType type)
+    {
+        return type switch
+        {
+            SleepStageType.Awake => SleepSessionRecord.StageTypeAwake,
+            SleepStageType.AwakeInBed => SleepSessionRecord.StageTypeAwakeInBed,
+            SleepStageType.OutOfBed => SleepSessionRecord.StageTypeOutOfBed,
+            SleepStageType.Sleeping => SleepSessionRecord.StageTypeSleeping,
+            SleepStageType.Light => SleepSessionRecord.StageTypeLight,
+            SleepStageType.Deep => SleepSessionRecord.StageTypeDeep,
+            SleepStageType.Rem => SleepSessionRecord.StageTypeRem,
+            _ => SleepSessionRecord.StageTypeUnknown
         };
     }
 }

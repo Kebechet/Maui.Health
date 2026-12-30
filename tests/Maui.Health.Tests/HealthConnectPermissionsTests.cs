@@ -209,6 +209,7 @@ public class HealthConnectPermissionsTests
     [Theory]
     [InlineData(HealthDataType.ExerciseSession, "android.permission.health.READ_EXERCISE")]
     [InlineData(HealthDataType.MindfulnessSession, "android.permission.health.READ_MINDFULNESS")]
+    [InlineData(HealthDataType.SleepSession, "android.permission.health.READ_SLEEP")]
     public void ToStatuses_Session_UsesHealthConnectsShorterName(HealthDataType healthDataType, string grantedPermission)
     {
         // Arrange
