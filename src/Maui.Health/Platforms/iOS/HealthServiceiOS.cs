@@ -12,6 +12,7 @@ using Maui.Health.Platforms.iOS.Extensions;
 using Maui.Health.Platforms.iOS.Helpers;
 using Microsoft.Extensions.Logging;
 using Microsoft.Maui.Platform;
+using UnitsNet;
 
 namespace Maui.Health.Services;
 
@@ -775,7 +776,14 @@ public partial class HealthService : IHealthService
                 HKQueryOptions.StrictStartDate
             );
 
-            var (statisticsOption, hkUnit) = GetStatisticsInfo(healthDataType);
+            var statisticsInfo = GetStatisticsInfo(healthDataType);
+            if (statisticsInfo is null)
+            {
+                _logger.LogWarning("Aggregation not supported for {DtoName}", typeof(TDto).Name);
+                return new AggregatedReadResult { ErrorException = CreateAggregationNotSupported<TDto>() };
+            }
+
+            var (statisticsOption, healthKitUnit, unit) = statisticsInfo.Value;
 
             var tcs = new TaskCompletionSource<AggregatedReadResult>();
 
@@ -822,8 +830,7 @@ public partial class HealthService : IHealthService
                         return;
                     }
 
-                    var value = quantity.GetDoubleValue(hkUnit);
-                    var unit = GetUnitString(healthDataType);
+                    var value = GetAggregateValue(quantity, healthKitUnit, unit);
                     var dataOrigins = ExtractDataOrigins(statistics);
 
                     tcs.TrySetResult(new AggregatedReadResult
@@ -963,8 +970,14 @@ public partial class HealthService : IHealthService
                 HKQueryOptions.StrictStartDate
             );
 
-            var (statisticsOption, hkUnit) = GetStatisticsInfo(healthDataType);
-            var unit = GetUnitString(healthDataType);
+            var statisticsInfo = GetStatisticsInfo(healthDataType);
+            if (statisticsInfo is null)
+            {
+                _logger.LogWarning("Aggregation not supported for {DtoName}", typeof(TDto).Name);
+                return new AggregatedIntervalReadResult { ErrorException = CreateAggregationNotSupported<TDto>() };
+            }
+
+            var (statisticsOption, healthKitUnit, unit) = statisticsInfo.Value;
             var isCumulative = IsCumulativeType(healthDataType);
 
             var tcs = new TaskCompletionSource<AggregatedIntervalReadResult>();
@@ -1012,7 +1025,7 @@ public partial class HealthService : IHealthService
                             return;
                         }
 
-                        var value = quantity.GetDoubleValue(hkUnit);
+                        var value = GetAggregateValue(quantity, healthKitUnit, unit);
                         // RebaseToZone preserves the absolute instant and rebases the carried
                         // offset onto `timeZone`. Without it the iOS path returns bucket
                         // boundaries as UTC `+00:00` because NSDate carries no zone info, so a
@@ -1294,18 +1307,42 @@ public partial class HealthService : IHealthService
             or HealthDataType.Hydration;
     }
 
-    private static (HKStatisticsOptions Option, HKUnit Unit) GetStatisticsInfo(HealthDataType healthDataType)
+    /// <returns>
+    /// How to aggregate the type, or null for one that has no aggregate here. HealthKit throws when a quantity is read
+    /// in a unit that does not fit it, and does so in the query's callback, where the call that waits for the answer
+    /// never sees it. So a type without a row must not reach a query.
+    /// https://developer.apple.com/documentation/healthkit/hkquantity/doublevalue(for:)
+    /// </returns>
+    private static (HKStatisticsOptions Option, HKUnit HealthKitUnit, string? Unit)? GetStatisticsInfo(HealthDataType healthDataType)
     {
         return healthDataType switch
         {
-            HealthDataType.Steps => (HKStatisticsOptions.CumulativeSum, HKUnit.Count),
-            HealthDataType.ActiveCaloriesBurned => (HKStatisticsOptions.CumulativeSum, HKUnit.Kilocalorie),
-            HealthDataType.Hydration => (HKStatisticsOptions.CumulativeSum, HKUnit.Liter),
-            HealthDataType.Weight => (HKStatisticsOptions.DiscreteAverage, HKUnit.FromString("kg")),
-            HealthDataType.HeartRate => (HKStatisticsOptions.DiscreteAverage, HKUnit.FromString("count/min")),
-            HealthDataType.Height => (HKStatisticsOptions.DiscreteAverage, HKUnit.FromString("cm")),
-            _ => (HKStatisticsOptions.DiscreteAverage, HKUnit.Count)
+            HealthDataType.Steps => (HKStatisticsOptions.CumulativeSum, HKUnit.Count, null),
+            HealthDataType.ActiveCaloriesBurned => (HKStatisticsOptions.CumulativeSum, HKUnit.Kilocalorie, Units.Kilocalorie),
+            HealthDataType.Hydration => (HKStatisticsOptions.CumulativeSum, HKUnit.Liter, Units.Liter),
+            HealthDataType.Weight => (HKStatisticsOptions.DiscreteAverage, HKUnit.FromString("kg"), Units.Kilogram),
+            HealthDataType.HeartRate => (HKStatisticsOptions.DiscreteAverage, HKUnit.FromString("count/min"), Units.BeatsPerMinute),
+            HealthDataType.RestingHeartRate => (HKStatisticsOptions.DiscreteAverage, HKUnit.FromString("count/min"), Units.BeatsPerMinute),
+            HealthDataType.Height => (HKStatisticsOptions.DiscreteAverage, HKUnit.FromString("cm"), Units.Centimeter),
+            HealthDataType.BodyFat => (HKStatisticsOptions.DiscreteAverage, HKUnit.Percent, Units.Percent),
+            HealthDataType.OxygenSaturation => (HKStatisticsOptions.DiscreteAverage, HKUnit.Percent, Units.Percent),
+            HealthDataType.Vo2Max => (HKStatisticsOptions.DiscreteAverage, HKUnit.FromString(Units.HKVo2Max), Units.Vo2Max),
+            _ => null
         };
+    }
+
+    private static double GetAggregateValue(HKQuantity quantity, HKUnit healthKitUnit, string? unit)
+    {
+        var value = quantity.GetDoubleValue(healthKitUnit);
+
+        return unit == Units.Percent
+            ? Ratio.FromDecimalFractions(value).Percent // HKUnit.Percent is 0-1
+            : value;
+    }
+
+    private static NotSupportedException CreateAggregationNotSupported<TDto>()
+    {
+        return new NotSupportedException($"Aggregation is not supported for {typeof(TDto).Name}.");
     }
 
     /// <summary>
@@ -1330,20 +1367,6 @@ public partial class HealthService : IHealthService
         }
 
         return origins;
-    }
-
-    private static string? GetUnitString(HealthDataType healthDataType)
-    {
-        return healthDataType switch
-        {
-            HealthDataType.Steps => null,
-            HealthDataType.ActiveCaloriesBurned => Units.Kilocalorie,
-            HealthDataType.Hydration => Units.Liter,
-            HealthDataType.Weight => Units.Kilogram,
-            HealthDataType.HeartRate => Units.BeatsPerMinute,
-            HealthDataType.Height => Units.Centimeter,
-            _ => null
-        };
     }
 
     public partial void OpenStorePageOfHealthProvider() { }
