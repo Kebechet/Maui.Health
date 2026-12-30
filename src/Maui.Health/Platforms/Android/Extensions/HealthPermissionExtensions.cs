@@ -8,6 +8,7 @@ internal static class HealthPermissionExtensions
     private static readonly string _permissionsPrefix = "android.permission.health.";
     private const string _exercisePermissionName = "EXERCISE";
     private const string _mindfulnessPermissionName = "MINDFULNESS";
+    private const string _sleepPermissionName = "SLEEP";
 
     internal static List<string> ToStrings(this HealthPermissionDto healthPermission)
     {
@@ -18,6 +19,7 @@ internal static class HealthPermissionExtensions
         {
             HealthDataType.ExerciseSession => _exercisePermissionName,
             HealthDataType.MindfulnessSession => _mindfulnessPermissionName,
+            HealthDataType.SleepSession => _sleepPermissionName,
             _ => healthPermission.HealthDataType.ToString().ToScreamingSnakeCase()
         };
 

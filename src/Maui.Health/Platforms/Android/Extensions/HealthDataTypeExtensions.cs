@@ -43,7 +43,7 @@ internal static class HealthDataTypeExtensions
             HealthDataType.RestingHeartRate => typeof(RestingHeartRateRecord),
             //HealthDataType.SexualActivity => typeof(SexualActivityRecord),
             //HealthDataType.SkinTemperature => typeof(SkinTemperatureRecord),
-            //HealthDataType.SleepSession => typeof(SleepSessionRecord),
+            HealthDataType.SleepSession => typeof(SleepSessionRecord),
             //HealthDataType.Speed => typeof(SpeedRecord),
             //HealthDataType.StepsCadence => typeof(StepsCadenceRecord),
             HealthDataType.Steps => typeof(StepsRecord),

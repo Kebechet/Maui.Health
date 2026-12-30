@@ -228,6 +228,61 @@ internal static class HKHealthStoreExtensions
     }
 
     /// <summary>
+    /// Deletes all of the objects, or none of them.
+    /// </summary>
+    internal static async Task<bool> DeleteAll(
+        this HKHealthStore healthStore,
+        HKObject[] samples,
+        CancellationToken cancellationToken = default)
+    {
+        var tcs = new TaskCompletionSource<bool>();
+
+        healthStore.DeleteObjects(samples, (success, error) => tcs.TrySetResult(success && error is null));
+
+        using var ct = cancellationToken.Register(() => tcs.TrySetCanceled());
+        return await tcs.Task;
+    }
+
+    /// <summary>
+    /// Reads every sample that matches the predicate.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">HealthKit could not run the query.</exception>
+    internal static async Task<HKSample[]> ReadSamples(
+        this HKHealthStore healthStore,
+        HKSampleType sampleType,
+        NSPredicate predicate,
+        CancellationToken cancellationToken = default)
+    {
+        var tcs = new TaskCompletionSource<HKSample[]>();
+
+        var query = new HKSampleQuery(
+            sampleType,
+            predicate,
+            NoLimit,
+            sortDescriptors: null,
+            (_, results, error) =>
+            {
+                if (error is not null)
+                {
+                    tcs.TrySetException(new InvalidOperationException(
+                        $"HealthKit sample query failed: {error.LocalizedDescription}"));
+                    return;
+                }
+
+                tcs.TrySetResult(results ?? []);
+            });
+
+        using var ct = cancellationToken.Register(() =>
+        {
+            tcs.TrySetCanceled();
+            healthStore.StopQuery(query);
+        });
+
+        healthStore.ExecuteQuery(query);
+        return await tcs.Task;
+    }
+
+    /// <summary>
     /// Finds a single sample by its UUID, scoped to the supplied sample type (e.g. a
     /// specific <see cref="HKQuantityType"/>). Returns <c>null</c> when the ID is malformed
     /// or no record matches. Used by the delete and update paths, both of which need an

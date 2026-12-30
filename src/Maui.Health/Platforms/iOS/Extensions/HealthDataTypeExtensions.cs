@@ -23,6 +23,11 @@ internal static class HealthDataTypeExtensions
             return HKCategoryType.Create(HKCategoryTypeIdentifier.MindfulSession);
         }
 
+        if (healthDataType == HealthDataType.SleepSession)
+        {
+            return HKCategoryType.Create(HKCategoryTypeIdentifier.SleepAnalysis);
+        }
+
         var quantityTypeIdentifier = healthDataType.ToHKQuantityTypeIdentifierOrNull();
         if (quantityTypeIdentifier is null)
         {
@@ -85,7 +90,7 @@ internal static class HealthDataTypeExtensions
             HealthDataType.RestingHeartRate => HKQuantityTypeIdentifier.RestingHeartRate,
             //HealthDataType.SexualActivity => ,//a category type on iOS: sexualActivity
             //HealthDataType.SkinTemperature => HKQuantityTypeIdentifier.,//not on iOS
-            //HealthDataType.SleepSession => ,//a category type on iOS: sleepAnalysis
+            //HealthDataType.SleepSession => ,//a category type on iOS, see ToHKSampleTypeOrNull
             //HealthDataType.Speed => HKQuantityTypeIdentifier.speed,//ios has it split
             //HealthDataType.StepsCadence => HKQuantityTypeIdentifier.cade,//not on iOS
             HealthDataType.Steps => HKQuantityTypeIdentifier.StepCount,

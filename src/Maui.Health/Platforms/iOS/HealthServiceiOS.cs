@@ -7,6 +7,7 @@ using Kebechet.Types.Health.Enums.Errors;
 using Kebechet.Types.Health.Extensions;
 using Kebechet.Types.Health.Models;
 using Kebechet.Types.Health.Models.Metrics;
+using Kebechet.Types.Health.Models.Metrics.Write;
 using Maui.Health.Constants;
 using Maui.Health.Platforms.iOS.Extensions;
 using Maui.Health.Platforms.iOS.Helpers;
@@ -275,6 +276,13 @@ public partial class HealthService : IHealthService
             //    return await GetBloodPressureAsync<TDto>(from, to, cancellationToken);
             //}
 
+            if (healthDataType == HealthDataType.SleepSession)
+            {
+                using var sleepStore = new HKHealthStore();
+                var sleepSessions = await sleepStore.ReadSleepSessions(timeRange, cancellationToken);
+                return new HealthDataReadResult<TDto> { Records = [.. sleepSessions.OfType<TDto>()] };
+            }
+
             var predicate = HKQuery.GetPredicateForSamples(
                 timeRange.StartTime.ToNSDate(),
                 timeRange.EndTime.ToNSDate(),
@@ -404,6 +412,15 @@ public partial class HealthService : IHealthService
                         continue;
                     }
 
+                    var sleepSession = item as SleepSessionWriteData;
+                    if (sleepSession is not null)
+                    {
+                        var sleepSamples = sleepSession.ToHKCategorySamples();
+                        plainSamples.AddRange(sleepSamples);
+                        samples.Add(sleepSamples[0]);
+                        continue;
+                    }
+
                     var sample = item.ToHKObject();
                     if (sample is null)
                     {
@@ -522,6 +539,12 @@ public partial class HealthService : IHealthService
                 return new UpdateHealthDataResult { Error = UpdateHealthDataError.CrossSourceNotSupported };
             }
 
+            var sleepSession = item as SleepSessionWriteData;
+            if (sleepSession is not null)
+            {
+                return await UpdateSleepSession(healthStore, recordId, sleepSession, cancellationToken);
+            }
+
             // The sync identifier + version pair is what HealthKit keys atomic replacement off of.
             // Records written by older SDK versions (before stamping was introduced) or by third-party
             // apps that don't stamp will be missing one or both — they can't be updated in place and
@@ -583,6 +606,38 @@ public partial class HealthService : IHealthService
         }
     }
 
+    /// <summary>
+    /// A session can have other parts after an update, so its samples can't replace each other one by one. The new ones
+    /// are stored before the old ones go, so that a failure never loses the night.
+    /// </summary>
+    private async Task<UpdateHealthDataResult> UpdateSleepSession(HKHealthStore healthStore, string recordId, SleepSessionWriteData sleepSession, CancellationToken cancellationToken)
+    {
+        var oldSamples = await healthStore.FindSleepSamples(recordId, cancellationToken);
+        if (!oldSamples.IsOwnSleepSession())
+        {
+            _logger.LogWarning("iOS Update: Sleep session {RecordId} was not written by this library, so its samples are only a guess and are not replaced", recordId);
+            return new UpdateHealthDataResult { Error = UpdateHealthDataError.LegacyRecordNotUpdatable };
+        }
+
+        var newSamples = sleepSession.ToHKCategorySamples();
+        var isSaved = await healthStore.SaveAll([.. newSamples], cancellationToken);
+        if (!isSaved)
+        {
+            _logger.LogError("iOS Update: save failed for sleep session {RecordId}", recordId);
+            return new UpdateHealthDataResult { Error = UpdateHealthDataError.UnexpectedException };
+        }
+
+        var isDeleted = await healthStore.DeleteAll([.. oldSamples], CancellationToken.None);
+        if (!isDeleted)
+        {
+            _logger.LogError("iOS Update: the old samples of sleep session {RecordId} could not be deleted", recordId);
+            await healthStore.DeleteAll([.. newSamples], CancellationToken.None);
+            return new UpdateHealthDataResult { Error = UpdateHealthDataError.UnexpectedException };
+        }
+
+        return new UpdateHealthDataResult { RecordId = newSamples[0].Uuid.ToString() };
+    }
+
     //https://github.com/Kebechet/Maui.Health/pull/8/files
     //Split to `public partial` and `private async` method because of trimmer/linker issue
     public partial Task<HealthRecordReadResult<TDto>> GetHealthRecord<TDto>(string id, bool shouldCheckPermissions, CancellationToken cancellationToken)
@@ -627,6 +682,13 @@ public partial class HealthService : IHealthService
                 {
                     ErrorException = new ArgumentException($"HealthKit record IDs must be a UUID; got '{id}'.", nameof(id)),
                 };
+            }
+
+            if (healthDataType == HealthDataType.SleepSession)
+            {
+                using var sleepStore = new HKHealthStore();
+                var sleepSession = await sleepStore.FindSleepSession(id, cancellationToken);
+                return new HealthRecordReadResult<TDto> { Record = sleepSession as TDto };
             }
 
             var uuid = new NSUuid(guid.ToString());
@@ -732,7 +794,9 @@ public partial class HealthService : IHealthService
                 return false;
             }
 
-            var isDeleted = await store.Delete(sample, cancellationToken);
+            var isDeleted = healthDataType == HealthDataType.SleepSession
+                ? await store.DeleteSleepSession(id, cancellationToken)
+                : await store.Delete(sample, cancellationToken);
 
             if (isDeleted)
             {
