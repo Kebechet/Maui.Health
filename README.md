@@ -46,7 +46,8 @@ Feel free to contribute ❤️
 | **Sleep Session** | ✅ SleepSessionRecord | ✅ SleepAnalysis, with its samples put together to sessions | ✅ [`SleepSessionDto`](src/Types.Health/Models/Metrics/SleepSessionDto.cs) |
 | **VO2 Max** | ✅ Vo2MaxRecord | ✅ VO2Max | ✅ [`Vo2MaxDto`](src/Maui.Health/Models/Metrics/Vo2MaxDto.cs) |
 | **Resting Heart Rate** | ✅ RestingHeartRateRecord | ✅ RestingHeartRate | ✅ [`RestingHeartRateDto`](src/Types.Health/Models/Metrics/RestingHeartRateDto.cs) |
-| **Heart Rate Variability** | ✅ HeartRateVariabilityRmssdRecord | ✅ HeartRateVariabilitySdnn (another statistic, not comparable) | ❌ N/A |
+| **Heart Rate Variability** (RMSSD) | ✅ HeartRateVariabilityRmssdRecord | ❌ N/A | ✅ [`HeartRateVariabilityRmssdDto`](src/Types.Health/Models/Metrics/HeartRateVariabilityRmssdDto.cs) |
+| **Heart Rate Variability** (SDNN, another statistic, not comparable) | ❌ N/A | ✅ HeartRateVariabilitySdnn | ✅ [`HeartRateVariabilitySdnnDto`](src/Types.Health/Models/Metrics/HeartRateVariabilitySdnnDto.cs) |
 | **Blood Pressure** | ✅ BloodPressureRecord | ✅ Split into Systolic/Diastolic | 🚧 WIP (commented out) |
 
 A device can lack a type, because its platform never had it or because its Health Connect is too old for it. That is not

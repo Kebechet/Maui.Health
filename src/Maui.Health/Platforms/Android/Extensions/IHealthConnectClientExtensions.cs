@@ -58,7 +58,7 @@ internal static class IHealthConnectClientExtensions
     }
 
     /// <summary>
-    /// Whether this device's Health Connect has the data type. A type that came with a later version of Health Connect
+    /// Whether this device's Health Connect has the data type. Some are only on iOS, and a type that came with a later version of Health Connect
     /// must not be asked for where it is missing: the user can't grant its permission, so every request would open the
     /// permission screen again.
     /// </summary>
@@ -66,6 +66,7 @@ internal static class IHealthConnectClientExtensions
     {
         return healthDataType switch
         {
+            HealthDataType.HeartRateVariabilitySdnn => false,
             HealthDataType.MindfulnessSession => healthConnectClient.IsFeatureAvailable(HealthConnectFeatures.FeatureMindfulnessSession),
             _ => true
         };

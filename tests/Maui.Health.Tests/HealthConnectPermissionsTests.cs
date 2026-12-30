@@ -207,17 +207,36 @@ public class HealthConnectPermissionsTests
     }
 
     [Theory]
+    [InlineData(HealthDataType.ActiveCaloriesBurned, "android.permission.health.READ_ACTIVE_CALORIES_BURNED")]
+    [InlineData(HealthDataType.BasalBodyTemperature, "android.permission.health.READ_BASAL_BODY_TEMPERATURE")]
+    [InlineData(HealthDataType.BasalMetabolicRate, "android.permission.health.READ_BASAL_METABOLIC_RATE")]
+    [InlineData(HealthDataType.BloodGlucose, "android.permission.health.READ_BLOOD_GLUCOSE")]
+    [InlineData(HealthDataType.BloodPressure, "android.permission.health.READ_BLOOD_PRESSURE")]
+    [InlineData(HealthDataType.BodyFat, "android.permission.health.READ_BODY_FAT")]
+    [InlineData(HealthDataType.BodyTemperature, "android.permission.health.READ_BODY_TEMPERATURE")]
+    [InlineData(HealthDataType.Distance, "android.permission.health.READ_DISTANCE")]
     [InlineData(HealthDataType.ExerciseSession, "android.permission.health.READ_EXERCISE")]
+    [InlineData(HealthDataType.HeartRate, "android.permission.health.READ_HEART_RATE")]
+    [InlineData(HealthDataType.HeartRateVariabilityRmssd, "android.permission.health.READ_HEART_RATE_VARIABILITY")]
+    [InlineData(HealthDataType.Height, "android.permission.health.READ_HEIGHT")]
+    [InlineData(HealthDataType.Hydration, "android.permission.health.READ_HYDRATION")]
+    [InlineData(HealthDataType.LeanBodyMass, "android.permission.health.READ_LEAN_BODY_MASS")]
     [InlineData(HealthDataType.MindfulnessSession, "android.permission.health.READ_MINDFULNESS")]
+    [InlineData(HealthDataType.OxygenSaturation, "android.permission.health.READ_OXYGEN_SATURATION")]
+    [InlineData(HealthDataType.RespiratoryRate, "android.permission.health.READ_RESPIRATORY_RATE")]
+    [InlineData(HealthDataType.RestingHeartRate, "android.permission.health.READ_RESTING_HEART_RATE")]
     [InlineData(HealthDataType.SleepSession, "android.permission.health.READ_SLEEP")]
-    public void ToStatuses_Session_UsesHealthConnectsShorterName(HealthDataType healthDataType, string grantedPermission)
+    [InlineData(HealthDataType.Steps, "android.permission.health.READ_STEPS")]
+    [InlineData(HealthDataType.Vo2Max, "android.permission.health.READ_VO2_MAX")]
+    [InlineData(HealthDataType.Weight, "android.permission.health.READ_WEIGHT")]
+    public void ToStatuses_DataType_HasTheNameOfHealthConnectsPermission(HealthDataType healthDataType, string grantedPermission)
     {
         // Arrange
-        var readSession = new HealthPermissionDto { HealthDataType = healthDataType, PermissionType = PermissionType.Read };
+        var readPermission = new HealthPermissionDto { HealthDataType = healthDataType, PermissionType = PermissionType.Read };
         var grantedPermissions = new HashSet<string> { grantedPermission };
 
         // Act
-        var statuses = HealthConnectPermissions.ToStatuses([readSession], grantedPermissions, _isEveryTypeSupported);
+        var statuses = HealthConnectPermissions.ToStatuses([readPermission], grantedPermissions, _isEveryTypeSupported);
 
         // Assert
         var status = Assert.Single(statuses);
