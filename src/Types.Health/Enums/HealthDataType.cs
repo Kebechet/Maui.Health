@@ -26,6 +26,7 @@ public enum HealthDataType
     //FloorsClimbed,
     HeartRate,
     HeartRateVariabilityRmssd, // Note: not on iOS, which stores SDNN, a different statistic
+    HeartRateVariabilitySdnn, // Note: not on Android, which stores RMSSD
     Height,
     Hydration,
     //IntermenstrualBleeding,

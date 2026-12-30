@@ -13,6 +13,7 @@ namespace Maui.Health.Platforms.iOS.Extensions;
 internal static class HKQuantitySampleExtensions
 {
     private static HKUnit _beatsPerMinute => HKUnit.Count.UnitDividedBy(HKUnit.Minute);
+    private static HKUnit _millisecond => HKUnit.FromString("ms");
 
     /// <param name="sample">The sample to convert</param>
     /// <param name="healthStore">The store to read the values from, for a DTO that lists every value of the sample</param>
@@ -35,6 +36,7 @@ internal static class HKQuantitySampleExtensions
             nameof(BodyFatDto) => sample.ToBodyFatDto() as TDto,
             nameof(Vo2MaxDto) => sample.ToVo2MaxDto() as TDto,
             nameof(RestingHeartRateDto) => sample.ToRestingHeartRateDto() as TDto,
+            nameof(HeartRateVariabilitySdnnDto) => sample.ToHeartRateVariabilitySdnnDto() as TDto,
             nameof(OxygenSaturationDto) => sample.ToOxygenSaturationDto() as TDto,
             nameof(HydrationDto) => sample.ToHydrationDto() as TDto,
             _ => null
@@ -255,6 +257,22 @@ internal static class HKQuantitySampleExtensions
         };
     }
 
+    public static HeartRateVariabilitySdnnDto ToHeartRateVariabilitySdnnDto(this HKQuantitySample sample)
+    {
+        var timestamp = sample.ToRecordingDateTimeOffset(sample.StartDate);
+
+        return new HeartRateVariabilitySdnnDto
+        {
+            Id = sample.Uuid.ToString(),
+            DataOrigin = sample.SourceRevision?.Source?.BundleIdentifier,
+            DataSdk = HealthDataSdk.AppleHealthKit,
+            Device = CreateDeviceDetail(sample.Device),
+            Timestamp = timestamp,
+            Milliseconds = sample.Quantity.GetDoubleValue(_millisecond),
+            Unit = Units.Millisecond
+        };
+    }
+
     public static OxygenSaturationDto ToOxygenSaturationDto(this HKQuantitySample sample)
     {
         var decimalValue = sample.Quantity.GetDoubleValue(HKUnit.Percent); // HKUnit.Percent is 0-1
@@ -308,6 +326,7 @@ internal static class HKQuantitySampleExtensions
             BodyFatWriteData bodyFatWrite => bodyFatWrite.ToHKQuantitySample(),
             Vo2MaxWriteData vo2MaxWrite => vo2MaxWrite.ToHKQuantitySample(),
             RestingHeartRateWriteData restingHeartRateWrite => restingHeartRateWrite.ToHKQuantitySample(),
+            HeartRateVariabilitySdnnWriteData heartRateVariabilityWrite => heartRateVariabilityWrite.ToHKQuantitySample(),
             OxygenSaturationWriteData oxygenSaturationWrite => oxygenSaturationWrite.ToHKQuantitySample(),
             HydrationWriteData hydrationWrite => hydrationWrite.ToHKQuantitySample(),
             MindfulnessSessionWriteData mindfulnessSessionWrite => mindfulnessSessionWrite.ToHKCategorySample(CreateSyncMetadata()),
@@ -334,6 +353,7 @@ internal static class HKQuantitySampleExtensions
             BodyFatWriteData bodyFatWrite => bodyFatWrite.ToHKQuantitySample(metadata),
             Vo2MaxWriteData vo2MaxWrite => vo2MaxWrite.ToHKQuantitySample(metadata),
             RestingHeartRateWriteData restingHeartRateWrite => restingHeartRateWrite.ToHKQuantitySample(metadata),
+            HeartRateVariabilitySdnnWriteData heartRateVariabilityWrite => heartRateVariabilityWrite.ToHKQuantitySample(metadata),
             OxygenSaturationWriteData oxygenSaturationWrite => oxygenSaturationWrite.ToHKQuantitySample(metadata),
             HydrationWriteData hydrationWrite => hydrationWrite.ToHKQuantitySample(metadata),
             MindfulnessSessionWriteData mindfulnessSessionWrite => mindfulnessSessionWrite.ToHKCategorySample(metadata),
@@ -557,6 +577,18 @@ internal static class HKQuantitySampleExtensions
     {
         var quantityType = HKQuantityType.Create(HKQuantityTypeIdentifier.RestingHeartRate)!;
         var quantity = HKQuantity.FromQuantity(_beatsPerMinute, dto.BeatsPerMinute);
+        var date = dto.Timestamp.ToNSDate();
+
+        return HKQuantitySample.FromType(quantityType, quantity, date, date, metadata);
+    }
+
+    public static HKQuantitySample ToHKQuantitySample(this HeartRateVariabilitySdnnWriteData dto)
+        => dto.ToHKQuantitySample(CreateSyncMetadata());
+
+    public static HKQuantitySample ToHKQuantitySample(this HeartRateVariabilitySdnnWriteData dto, NSDictionary metadata)
+    {
+        var quantityType = HKQuantityType.Create(HKQuantityTypeIdentifier.HeartRateVariabilitySdnn)!;
+        var quantity = HKQuantity.FromQuantity(_millisecond, dto.Milliseconds);
         var date = dto.Timestamp.ToNSDate();
 
         return HKQuantitySample.FromType(quantityType, quantity, date, date, metadata);

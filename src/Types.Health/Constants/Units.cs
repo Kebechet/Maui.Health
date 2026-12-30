@@ -71,6 +71,11 @@ public static class Units
     public const string MillimetersOfMercury = "mmHg";
 
     /// <summary>
+    /// Millisecond unit label.
+    /// </summary>
+    public const string Millisecond = "ms";
+
+    /// <summary>
     /// Liter unit label.
     /// </summary>
     public const string Liter = "L";

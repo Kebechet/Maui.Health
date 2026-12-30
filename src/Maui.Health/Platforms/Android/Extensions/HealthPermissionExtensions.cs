@@ -7,6 +7,7 @@ internal static class HealthPermissionExtensions
 {
     private static readonly string _permissionsPrefix = "android.permission.health.";
     private const string _exercisePermissionName = "EXERCISE";
+    private const string _heartRateVariabilityPermissionName = "HEART_RATE_VARIABILITY";
     private const string _mindfulnessPermissionName = "MINDFULNESS";
     private const string _sleepPermissionName = "SLEEP";
 
@@ -14,10 +15,11 @@ internal static class HealthPermissionExtensions
     {
         var partialPermissionNames = new List<string>();
 
-        // Health Connect names the permission of a session without the word
+        // Health Connect names the permission of a session without the word, and the one of RMSSD without the statistic
         var permissionNameWithoutPrefix = healthPermission.HealthDataType switch
         {
             HealthDataType.ExerciseSession => _exercisePermissionName,
+            HealthDataType.HeartRateVariabilityRmssd => _heartRateVariabilityPermissionName,
             HealthDataType.MindfulnessSession => _mindfulnessPermissionName,
             HealthDataType.SleepSession => _sleepPermissionName,
             _ => healthPermission.HealthDataType.ToString().ToScreamingSnakeCase()

@@ -61,6 +61,7 @@ NEW
 • WorkoutDto.Device (#71): the device that recorded a workout, read and written on both platforms.
 • iOS 17+ (#72): IHealthService.MirroredWorkouts shows a workout that runs on the Apple Watch, and pauses, resumes or ends it.
 • RestingHeartRateDto, OxygenSaturationDto and HydrationDto (#69): read, write, update and delete, and totals of water.
+• HeartRateVariabilityRmssdDto on Android and HeartRateVariabilitySdnnDto on iOS (#69): two statistics that cannot be compared.
 • MindfulnessSessionDto (#69): meditation and other sessions, with a type, title and notes on Android.
 • SleepSessionDto (#69): nights and naps with their stages. HealthKit has only samples, which are put together to sessions.
 • Kebechet.Types.Health (#69): SleepSessions, what puts them together, so that a watch app gets the same nights.
@@ -73,6 +74,7 @@ FIXED
 • Android 13 and older (#70): updating a heart rate record kept its old values next to the new ones.
 • Android (#71): a workout with a Device is stored as recorded during the activity instead of typed in by hand.
 • Android (#75): an aggregated weight was 1,000 times too small.
+• Android (#82): the permission for HeartRateVariabilityRmssd had a name that Android does not know, so it was always denied.
 • iOS (#78): an aggregated VO2 max threw where no one could catch it, and an aggregated body fat was 0.2 instead of 20 %.
 
 PREVIOUS RELEASE — v7.0.3: fixes a crash when a permission request is refused on Android 13 and older.

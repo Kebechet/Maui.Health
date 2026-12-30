@@ -1400,6 +1400,7 @@ public partial class HealthService : IHealthService
             HealthDataType.Weight => (HKStatisticsOptions.DiscreteAverage, HKUnit.FromString("kg"), Units.Kilogram),
             HealthDataType.HeartRate => (HKStatisticsOptions.DiscreteAverage, HKUnit.FromString("count/min"), Units.BeatsPerMinute),
             HealthDataType.RestingHeartRate => (HKStatisticsOptions.DiscreteAverage, HKUnit.FromString("count/min"), Units.BeatsPerMinute),
+            HealthDataType.HeartRateVariabilitySdnn => (HKStatisticsOptions.DiscreteAverage, HKUnit.FromString("ms"), Units.Millisecond),
             HealthDataType.Height => (HKStatisticsOptions.DiscreteAverage, HKUnit.FromString("cm"), Units.Centimeter),
             HealthDataType.BodyFat => (HKStatisticsOptions.DiscreteAverage, HKUnit.Percent, Units.Percent),
             HealthDataType.OxygenSaturation => (HKStatisticsOptions.DiscreteAverage, HKUnit.Percent, Units.Percent),

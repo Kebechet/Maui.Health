@@ -70,11 +70,13 @@ public class MetricDtoExtensionsTests
             MetricDtoExtensions.GetRequiredPermission<HydrationDto>(),
             MetricDtoExtensions.GetRequiredPermission<MindfulnessSessionDto>(),
             MetricDtoExtensions.GetRequiredPermission<SleepSessionDto>(),
+            MetricDtoExtensions.GetRequiredPermission<HeartRateVariabilityRmssdDto>(),
+            MetricDtoExtensions.GetRequiredPermission<HeartRateVariabilitySdnnDto>(),
         ];
 
         // Assert
         Assert.Equal(
-            [HealthDataType.Steps, HealthDataType.RestingHeartRate, HealthDataType.OxygenSaturation, HealthDataType.Hydration, HealthDataType.MindfulnessSession, HealthDataType.SleepSession],
+            [HealthDataType.Steps, HealthDataType.RestingHeartRate, HealthDataType.OxygenSaturation, HealthDataType.Hydration, HealthDataType.MindfulnessSession, HealthDataType.SleepSession, HealthDataType.HeartRateVariabilityRmssd, HealthDataType.HeartRateVariabilitySdnn],
             permissions.Select(x => x.HealthDataType));
         Assert.All(permissions, x => Assert.Equal(PermissionType.Read, x.PermissionType));
     }
@@ -91,11 +93,13 @@ public class MetricDtoExtensionsTests
             MetricDtoExtensions.GetRequiredWritePermission<HydrationWriteData>(),
             MetricDtoExtensions.GetRequiredWritePermission<MindfulnessSessionWriteData>(),
             MetricDtoExtensions.GetRequiredWritePermission<SleepSessionWriteData>(),
+            MetricDtoExtensions.GetRequiredWritePermission<HeartRateVariabilityRmssdWriteData>(),
+            MetricDtoExtensions.GetRequiredWritePermission<HeartRateVariabilitySdnnWriteData>(),
         ];
 
         // Assert
         Assert.Equal(
-            [HealthDataType.Steps, HealthDataType.RestingHeartRate, HealthDataType.OxygenSaturation, HealthDataType.Hydration, HealthDataType.MindfulnessSession, HealthDataType.SleepSession],
+            [HealthDataType.Steps, HealthDataType.RestingHeartRate, HealthDataType.OxygenSaturation, HealthDataType.Hydration, HealthDataType.MindfulnessSession, HealthDataType.SleepSession, HealthDataType.HeartRateVariabilityRmssd, HealthDataType.HeartRateVariabilitySdnn],
             permissions.Select(x => x.HealthDataType));
         Assert.All(permissions, x => Assert.Equal(PermissionType.Write, x.PermissionType));
     }

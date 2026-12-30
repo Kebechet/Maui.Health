@@ -62,6 +62,7 @@ internal static class HealthRecordExtensions
             nameof(BodyFatDto) => record.ToBodyFatDto() as TDto,
             nameof(Vo2MaxDto) => record.ToVo2MaxDto() as TDto,
             nameof(RestingHeartRateDto) => record.ToRestingHeartRateDto() as TDto,
+            nameof(HeartRateVariabilityRmssdDto) => record.ToHeartRateVariabilityRmssdDto() as TDto,
             nameof(OxygenSaturationDto) => record.ToOxygenSaturationDto() as TDto,
             nameof(HydrationDto) => record.ToHydrationDto() as TDto,
             nameof(MindfulnessSessionDto) => record.ToMindfulnessSessionDto() as TDto,
@@ -291,6 +292,27 @@ internal static class HealthRecordExtensions
             Timestamp = timestamp,
             BeatsPerMinute = restingHeartRateRecord.BeatsPerMinute,
             Unit = Units.BeatsPerMinute
+        };
+    }
+
+    public static HeartRateVariabilityRmssdDto? ToHeartRateVariabilityRmssdDto(this Java.Lang.Object record)
+    {
+        if (record is not HeartRateVariabilityRmssdRecord heartRateVariabilityRmssdRecord)
+        {
+            return null;
+        }
+
+        var timestamp = heartRateVariabilityRmssdRecord.Time.ToDateTimeOffset().RebaseToOffset(heartRateVariabilityRmssdRecord.ZoneOffset.ToTimeSpan());
+
+        return new HeartRateVariabilityRmssdDto
+        {
+            Id = heartRateVariabilityRmssdRecord.Metadata.Id,
+            DataOrigin = heartRateVariabilityRmssdRecord.Metadata.DataOrigin.PackageName,
+            DataSdk = HealthDataSdk.GoogleHealthConnect,
+            Device = CreateDeviceDetail(heartRateVariabilityRmssdRecord.Metadata.Device),
+            Timestamp = timestamp,
+            Milliseconds = heartRateVariabilityRmssdRecord.HeartRateVariabilityMillis,
+            Unit = Units.Millisecond
         };
     }
 
@@ -739,6 +761,7 @@ internal static class HealthRecordExtensions
             BodyFatWriteData bodyFatWrite => bodyFatWrite.ToBodyFatRecord(recordId),
             Vo2MaxWriteData vo2MaxWrite => vo2MaxWrite.ToVo2MaxRecord(recordId),
             RestingHeartRateWriteData restingHeartRateWrite => restingHeartRateWrite.ToRestingHeartRateRecord(recordId),
+            HeartRateVariabilityRmssdWriteData heartRateVariabilityWrite => heartRateVariabilityWrite.ToHeartRateVariabilityRmssdRecord(recordId),
             OxygenSaturationWriteData oxygenSaturationWrite => oxygenSaturationWrite.ToOxygenSaturationRecord(recordId),
             HydrationWriteData hydrationWrite => hydrationWrite.ToHydrationRecord(recordId),
             MindfulnessSessionWriteData mindfulnessSessionWrite => mindfulnessSessionWrite.ToMindfulnessSessionRecord(recordId),
@@ -991,6 +1014,16 @@ internal static class HealthRecordExtensions
             dto.Timestamp.ToJavaInstant()!,
             ZoneOffsetExtensions.GetCurrent(),
             (long)Math.Round(dto.BeatsPerMinute, MidpointRounding.AwayFromZero),
+            BuildManualEntryMetadata(recordId)
+        );
+    }
+
+    public static HeartRateVariabilityRmssdRecord ToHeartRateVariabilityRmssdRecord(this HeartRateVariabilityRmssdWriteData dto, string? recordId = null)
+    {
+        return new HeartRateVariabilityRmssdRecord(
+            dto.Timestamp.ToJavaInstant()!,
+            ZoneOffsetExtensions.GetCurrent(),
+            dto.Milliseconds,
             BuildManualEntryMetadata(recordId)
         );
     }
