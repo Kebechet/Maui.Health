@@ -7,18 +7,19 @@ internal static class HealthPermissionExtensions
 {
     private static readonly string _permissionsPrefix = "android.permission.health.";
     private const string _exercisePermissionName = "EXERCISE";
+    private const string _mindfulnessPermissionName = "MINDFULNESS";
 
     internal static List<string> ToStrings(this HealthPermissionDto healthPermission)
     {
         var partialPermissionNames = new List<string>();
 
-        var permissionNameWithoutPrefix = healthPermission.HealthDataType.ToString().ToScreamingSnakeCase();
-
-        // Special case: ExerciseSession maps to EXERCISE in Android Health Connect
-        if (healthPermission.HealthDataType == HealthDataType.ExerciseSession)
+        // Health Connect names the permission of a session without the word
+        var permissionNameWithoutPrefix = healthPermission.HealthDataType switch
         {
-            permissionNameWithoutPrefix = _exercisePermissionName;
-        }
+            HealthDataType.ExerciseSession => _exercisePermissionName,
+            HealthDataType.MindfulnessSession => _mindfulnessPermissionName,
+            _ => healthPermission.HealthDataType.ToString().ToScreamingSnakeCase()
+        };
 
         if (healthPermission.PermissionType.HasFlag(PermissionType.Read))
         {

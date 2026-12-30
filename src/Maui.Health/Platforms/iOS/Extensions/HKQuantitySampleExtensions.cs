@@ -89,7 +89,7 @@ internal static class HKQuantitySampleExtensions
     /// <see cref="NSTimeZone.SecondsFromGMT(NSDate)"/> is queried per-moment so DST transitions
     /// inside an interval sample are honoured on the start and end independently.
     /// </summary>
-    private static DateTimeOffset ToRecordingDateTimeOffset(this HKSample sample, NSDate moment)
+    internal static DateTimeOffset ToRecordingDateTimeOffset(this HKSample sample, NSDate moment)
     {
         var utcInstant = moment.ToDateTimeOffset();
         var timeZone = sample.Metadata?.TimeZone;
@@ -310,6 +310,7 @@ internal static class HKQuantitySampleExtensions
             RestingHeartRateWriteData restingHeartRateWrite => restingHeartRateWrite.ToHKQuantitySample(),
             OxygenSaturationWriteData oxygenSaturationWrite => oxygenSaturationWrite.ToHKQuantitySample(),
             HydrationWriteData hydrationWrite => hydrationWrite.ToHKQuantitySample(),
+            MindfulnessSessionWriteData mindfulnessSessionWrite => mindfulnessSessionWrite.ToHKCategorySample(CreateSyncMetadata()),
             _ => throw new NotImplementedException($"DTO type {dto.GetType().Name} is not implemented for write operation")
         };
     }
@@ -335,6 +336,7 @@ internal static class HKQuantitySampleExtensions
             RestingHeartRateWriteData restingHeartRateWrite => restingHeartRateWrite.ToHKQuantitySample(metadata),
             OxygenSaturationWriteData oxygenSaturationWrite => oxygenSaturationWrite.ToHKQuantitySample(metadata),
             HydrationWriteData hydrationWrite => hydrationWrite.ToHKQuantitySample(metadata),
+            MindfulnessSessionWriteData mindfulnessSessionWrite => mindfulnessSessionWrite.ToHKCategorySample(metadata),
             _ => throw new NotImplementedException($"DTO type {dto.GetType().Name} is not implemented for write operation")
         };
     }

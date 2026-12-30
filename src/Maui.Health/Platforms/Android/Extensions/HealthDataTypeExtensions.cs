@@ -33,6 +33,7 @@ internal static class HealthDataTypeExtensions
             HealthDataType.LeanBodyMass => typeof(LeanBodyMassRecord),
             //HealthDataType.MenstruationFlow => typeof(MenstruationFlowRecord),
             //HealthDataType.MenstruationPeriod => typeof(MenstruationPeriodRecord),
+            HealthDataType.MindfulnessSession => typeof(MindfulnessSessionRecord),
             //HealthDataType.Nutrition => typeof(NutritionRecord),
             //HealthDataType.OvulationTest => typeof(OvulationTestRecord),
             HealthDataType.OxygenSaturation => typeof(OxygenSaturationRecord),

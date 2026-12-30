@@ -64,6 +64,7 @@ internal static class HealthRecordExtensions
             nameof(RestingHeartRateDto) => record.ToRestingHeartRateDto() as TDto,
             nameof(OxygenSaturationDto) => record.ToOxygenSaturationDto() as TDto,
             nameof(HydrationDto) => record.ToHydrationDto() as TDto,
+            nameof(MindfulnessSessionDto) => record.ToMindfulnessSessionDto() as TDto,
             //nameof(BloodPressureDto) => record.ToBloodPressureDto() as TDto,
             _ => null
         };
@@ -334,6 +335,56 @@ internal static class HealthRecordExtensions
             Unit = Units.Liter,
             StartTime = startTime,
             EndTime = endTime
+        };
+    }
+
+    public static MindfulnessSessionDto? ToMindfulnessSessionDto(this Java.Lang.Object record)
+    {
+        if (record is not MindfulnessSessionRecord mindfulnessSessionRecord)
+        {
+            return null;
+        }
+
+        var startTime = mindfulnessSessionRecord.StartTime.ToDateTimeOffset().RebaseToOffset(mindfulnessSessionRecord.StartZoneOffset.ToTimeSpan());
+        var endTime = mindfulnessSessionRecord.EndTime.ToDateTimeOffset().RebaseToOffset(mindfulnessSessionRecord.EndZoneOffset.ToTimeSpan());
+
+        return new MindfulnessSessionDto
+        {
+            Id = mindfulnessSessionRecord.Metadata.Id,
+            DataOrigin = mindfulnessSessionRecord.Metadata.DataOrigin.PackageName,
+            DataSdk = HealthDataSdk.GoogleHealthConnect,
+            Device = CreateDeviceDetail(mindfulnessSessionRecord.Metadata.Device),
+            Timestamp = startTime,
+            SessionType = ToMindfulnessSessionType(mindfulnessSessionRecord.MindfulnessSessionType),
+            Title = ToTextOrNull(mindfulnessSessionRecord.Title),
+            Notes = ToTextOrNull(mindfulnessSessionRecord.Notes),
+            StartTime = startTime,
+            EndTime = endTime
+        };
+    }
+
+    /// <summary>
+    /// AndroidX reads the missing title or notes of a mindfulness session as the text "null": it calls toString() on
+    /// them, and ?.toString() for every other record. Remove this with the AndroidX release that does the same here.
+    /// https://github.com/androidx/androidx/blob/androidx-main/health/connect/connect-client/src/main/java/androidx/health/connect/client/impl/platform/records/RecordConverters.kt
+    /// </summary>
+    private static string? ToTextOrNull(string? text)
+    {
+        return text == "null"
+            ? null
+            : text;
+    }
+
+    private static MindfulnessSessionType? ToMindfulnessSessionType(int mindfulnessSessionType)
+    {
+        return mindfulnessSessionType switch
+        {
+            MindfulnessSessionRecord.MindfulnessSessionTypeMeditation => MindfulnessSessionType.Meditation,
+            MindfulnessSessionRecord.MindfulnessSessionTypeBreathing => MindfulnessSessionType.Breathing,
+            MindfulnessSessionRecord.MindfulnessSessionTypeMusic => MindfulnessSessionType.Music,
+            MindfulnessSessionRecord.MindfulnessSessionTypeMovement => MindfulnessSessionType.Movement,
+            MindfulnessSessionRecord.MindfulnessSessionTypeUnguided => MindfulnessSessionType.Unguided,
+            _ => null
         };
     }
 
@@ -642,6 +693,7 @@ internal static class HealthRecordExtensions
             RestingHeartRateWriteData restingHeartRateWrite => restingHeartRateWrite.ToRestingHeartRateRecord(recordId),
             OxygenSaturationWriteData oxygenSaturationWrite => oxygenSaturationWrite.ToOxygenSaturationRecord(recordId),
             HydrationWriteData hydrationWrite => hydrationWrite.ToHydrationRecord(recordId),
+            MindfulnessSessionWriteData mindfulnessSessionWrite => mindfulnessSessionWrite.ToMindfulnessSessionRecord(recordId),
             _ => null
         };
     }
@@ -916,5 +968,34 @@ internal static class HealthRecordExtensions
             Volume.InvokeLiters(dto.Volume),
             BuildManualEntryMetadata(recordId)
         );
+    }
+
+    public static MindfulnessSessionRecord ToMindfulnessSessionRecord(this MindfulnessSessionWriteData dto, string? recordId = null)
+    {
+        var offset = ZoneOffsetExtensions.GetCurrent();
+
+        return new MindfulnessSessionRecord(
+            dto.StartTime.ToJavaInstant()!,
+            offset,
+            dto.EndTime.ToJavaInstant()!,
+            offset,
+            BuildManualEntryMetadata(recordId),
+            ToAndroidMindfulnessSessionType(dto.SessionType),
+            dto.Title,
+            dto.Notes
+        );
+    }
+
+    private static int ToAndroidMindfulnessSessionType(MindfulnessSessionType? mindfulnessSessionType)
+    {
+        return mindfulnessSessionType switch
+        {
+            MindfulnessSessionType.Meditation => MindfulnessSessionRecord.MindfulnessSessionTypeMeditation,
+            MindfulnessSessionType.Breathing => MindfulnessSessionRecord.MindfulnessSessionTypeBreathing,
+            MindfulnessSessionType.Music => MindfulnessSessionRecord.MindfulnessSessionTypeMusic,
+            MindfulnessSessionType.Movement => MindfulnessSessionRecord.MindfulnessSessionTypeMovement,
+            MindfulnessSessionType.Unguided => MindfulnessSessionRecord.MindfulnessSessionTypeUnguided,
+            _ => MindfulnessSessionRecord.MindfulnessSessionTypeUnknown
+        };
     }
 }

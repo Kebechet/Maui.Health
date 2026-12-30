@@ -61,6 +61,8 @@ NEW
 • WorkoutDto.Device (#71): the device that recorded a workout, read and written on both platforms.
 • iOS 17+ (#72): IHealthService.MirroredWorkouts shows a workout that runs on the Apple Watch, and pauses, resumes or ends it.
 • RestingHeartRateDto, OxygenSaturationDto and HydrationDto (#69): read, write, update and delete, and totals of water.
+• MindfulnessSessionDto (#69): meditation and other sessions, with a type, title and notes on Android.
+• DataTypeNotSupported (#69): the error for a type that the device does not have, such as mindfulness on an older Health Connect.
 
 FIXED
 • Heart rate (#70): a record with many values, such as a watch workout, came back as its first value (Android) or average (iOS) only.

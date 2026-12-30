@@ -60,6 +60,7 @@ public partial class HealthService : IHealthService
             }
 
             var permissionsToGrant = healthPermissions
+                .Where(healthPermission => _healthConnectClient.IsDataTypeSupported(healthPermission.HealthDataType))
                 .SelectMany(healthPermission => healthPermission.ToStrings())
                 .ToList();
 
@@ -121,6 +122,7 @@ public partial class HealthService : IHealthService
             return HealthConnectPermissions.ToRequestResult(
                 healthPermissions,
                 grantedPermissions,
+                _healthConnectClient.IsDataTypeSupported,
                 isFullHistoryReadRequested,
                 isBackgroundReadRequested,
                 isPermissionScreenShown);
@@ -221,7 +223,7 @@ public partial class HealthService : IHealthService
                 return PermissionStatuses.ToUnavailable(permissions);
             }
 
-            return HealthConnectPermissions.ToStatuses(permissions, grantedPermissions);
+            return HealthConnectPermissions.ToStatuses(permissions, grantedPermissions, _healthConnectClient.IsDataTypeSupported);
         }
         catch (Exception ex)
         {
@@ -256,6 +258,12 @@ public partial class HealthService : IHealthService
                 };
             }
 
+            var healthDataType = MetricDtoExtensions.GetHealthDataType<TDto>();
+            if (!_healthConnectClient.IsDataTypeSupported(healthDataType))
+            {
+                return UnsupportedDataTypes.ToReadResult<HealthDataReadResult<TDto>>(healthDataType);
+            }
+
             if (shouldCheckPermissions)
             {
                 var permission = MetricDtoExtensions.GetRequiredPermission<TDto>();
@@ -266,7 +274,6 @@ public partial class HealthService : IHealthService
                 }
             }
 
-            var healthDataType = MetricDtoExtensions.GetHealthDataType<TDto>();
             var recordClass = healthDataType.ToKotlinClass();
 
             var response = await _healthConnectClient.ReadHealthRecords(recordClass, timeRange);
@@ -325,6 +332,12 @@ public partial class HealthService : IHealthService
             if (!sdkCheckResult.IsSuccess)
             {
                 return new WriteHealthDataResult { Error = WriteHealthDataError.SdkUnavailable };
+            }
+
+            var healthDataType = MetricDtoExtensions.GetWriteHealthDataType<TDto>();
+            if (!_healthConnectClient.IsDataTypeSupported(healthDataType))
+            {
+                return new WriteHealthDataResult { Error = WriteHealthDataError.DataTypeNotSupported };
             }
 
             if (shouldCheckPermissions)
@@ -391,6 +404,12 @@ public partial class HealthService : IHealthService
             if (!sdkCheckResult.IsSuccess)
             {
                 return new UpdateHealthDataResult { Error = UpdateHealthDataError.SdkUnavailable };
+            }
+
+            var healthDataType = MetricDtoExtensions.GetWriteHealthDataType<TDto>();
+            if (!_healthConnectClient.IsDataTypeSupported(healthDataType))
+            {
+                return new UpdateHealthDataResult { Error = UpdateHealthDataError.DataTypeNotSupported };
             }
 
             if (shouldCheckPermissions)
@@ -503,6 +522,12 @@ public partial class HealthService : IHealthService
                 };
             }
 
+            var healthDataType = MetricDtoExtensions.GetHealthDataType<TDto>();
+            if (!_healthConnectClient.IsDataTypeSupported(healthDataType))
+            {
+                return UnsupportedDataTypes.ToReadResult<HealthRecordReadResult<TDto>>(healthDataType);
+            }
+
             if (shouldCheckPermissions)
             {
                 var permission = MetricDtoExtensions.GetRequiredPermission<TDto>();
@@ -513,7 +538,6 @@ public partial class HealthService : IHealthService
                 }
             }
 
-            var healthDataType = MetricDtoExtensions.GetHealthDataType<TDto>();
             var recordClass = healthDataType.ToKotlinClass();
 
             var record = await _healthConnectClient.ReadHealthRecord(recordClass, id);
@@ -559,6 +583,12 @@ public partial class HealthService : IHealthService
                 return false;
             }
 
+            var healthDataType = MetricDtoExtensions.GetHealthDataType<TDto>();
+            if (!_healthConnectClient.IsDataTypeSupported(healthDataType))
+            {
+                return false;
+            }
+
             if (shouldCheckPermissions)
             {
                 var readPermission = MetricDtoExtensions.GetRequiredPermission<TDto>();
@@ -574,7 +604,6 @@ public partial class HealthService : IHealthService
                 }
             }
 
-            var healthDataType = MetricDtoExtensions.GetHealthDataType<TDto>();
             var recordClass = healthDataType.ToKotlinClass();
 
             var isDeleted = await _healthConnectClient.DeleteRecord(recordClass, id);
@@ -620,6 +649,12 @@ public partial class HealthService : IHealthService
                 };
             }
 
+            var healthDataType = MetricDtoExtensions.GetHealthDataType<TDto>();
+            if (!_healthConnectClient.IsDataTypeSupported(healthDataType))
+            {
+                return UnsupportedDataTypes.ToReadResult<AggregatedReadResult>(healthDataType);
+            }
+
             if (shouldCheckPermissions)
             {
                 var permission = MetricDtoExtensions.GetRequiredPermission<TDto>();
@@ -630,7 +665,6 @@ public partial class HealthService : IHealthService
                 }
             }
 
-            var healthDataType = MetricDtoExtensions.GetHealthDataType<TDto>();
             var (recordClassName, metricFieldName, unit) = GetAggregateMetricInfo(healthDataType);
             if (recordClassName is null || metricFieldName is null)
             {
@@ -734,6 +768,12 @@ public partial class HealthService : IHealthService
                 };
             }
 
+            var healthDataType = MetricDtoExtensions.GetHealthDataType<TDto>();
+            if (!_healthConnectClient.IsDataTypeSupported(healthDataType))
+            {
+                return UnsupportedDataTypes.ToReadResult<AggregatedIntervalReadResult>(healthDataType);
+            }
+
             if (shouldCheckPermissions)
             {
                 var permission = MetricDtoExtensions.GetRequiredPermission<TDto>();
@@ -744,7 +784,6 @@ public partial class HealthService : IHealthService
                 }
             }
 
-            var healthDataType = MetricDtoExtensions.GetHealthDataType<TDto>();
             var (recordClassName, metricFieldName, unit) = GetAggregateMetricInfo(healthDataType);
             if (recordClassName is null || metricFieldName is null)
             {
@@ -845,6 +884,12 @@ public partial class HealthService : IHealthService
                 };
             }
 
+            var healthDataType = MetricDtoExtensions.GetHealthDataType<TDto>();
+            if (!_healthConnectClient.IsDataTypeSupported(healthDataType))
+            {
+                return UnsupportedDataTypes.ToReadResult<AggregatedIntervalReadResult>(healthDataType);
+            }
+
             if (shouldCheckPermissions)
             {
                 var permission = MetricDtoExtensions.GetRequiredPermission<TDto>();
@@ -855,7 +900,6 @@ public partial class HealthService : IHealthService
                 }
             }
 
-            var healthDataType = MetricDtoExtensions.GetHealthDataType<TDto>();
             var (recordClassName, metricFieldName, hcUnit) = GetAggregateMetricInfo(healthDataType);
             if (recordClassName is null || metricFieldName is null)
             {
