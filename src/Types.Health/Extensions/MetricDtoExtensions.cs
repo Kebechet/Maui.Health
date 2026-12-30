@@ -40,6 +40,9 @@ public static class MetricDtoExtensions
             nameof(HydrationDto) => HealthDataType.Hydration,
             nameof(MindfulnessSessionDto) => HealthDataType.MindfulnessSession,
             nameof(SleepSessionDto) => HealthDataType.SleepSession,
+            nameof(StateOfMindDto) => HealthDataType.StateOfMind,
+            nameof(ActivityRingsDto) => HealthDataType.ActivityRings,
+            nameof(WorkoutEffortDto) => HealthDataType.WorkoutEffort,
             //nameof(BloodPressureDto) => HealthDataType.BloodPressure,
             _ => throw new NotSupportedException($"DTO type {typeof(TDto).Name} is not supported")
         };
@@ -66,6 +69,8 @@ public static class MetricDtoExtensions
             nameof(HydrationWriteData) => HealthDataType.Hydration,
             nameof(MindfulnessSessionWriteData) => HealthDataType.MindfulnessSession,
             nameof(SleepSessionWriteData) => HealthDataType.SleepSession,
+            nameof(StateOfMindWriteData) => HealthDataType.StateOfMind,
+            nameof(WorkoutEffortWriteData) => HealthDataType.WorkoutEffort,
             //nameof(BloodPressureWriteData) => HealthDataType.BloodPressure,
             _ => throw new NotSupportedException($"Write DTO type {typeof(TDto).Name} is not supported")
         };

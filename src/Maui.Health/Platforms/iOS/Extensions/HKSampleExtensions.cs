@@ -24,6 +24,15 @@ internal static class HKSampleExtensions
             return await quantitySample.ToDto<TDto>(healthStore, cancellationToken);
         }
 
+        if (OperatingSystem.IsIOSVersionAtLeast(18))
+        {
+            var stateOfMind = sample as HKStateOfMind;
+            if (stateOfMind is not null)
+            {
+                return stateOfMind.ToStateOfMindDto() as TDto;
+            }
+        }
+
         return null;
     }
 }

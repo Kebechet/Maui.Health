@@ -10,6 +10,7 @@ public enum HealthDataType
 {
 #pragma warning disable CS1591
     ActiveCaloriesBurned,
+    ActivityRings, // Note: only on iOS, and only to read
     BasalBodyTemperature,
     BasalMetabolicRate,
     BloodGlucose,
@@ -45,11 +46,13 @@ public enum HealthDataType
     //SkinTemperature, // couldnt find corrent using in AndroidX binding - probably old one
     SleepSession,
     //Speed,
+    StateOfMind, // Note: only on iOS 18+
     //StepsCadence,
     Steps,
     //TotalCaloriesBurned,
     Vo2Max,
     Weight,
     //WheelchairPushes
+    WorkoutEffort, // Note: only on iOS 18+
 #pragma warning restore CS1591
 }

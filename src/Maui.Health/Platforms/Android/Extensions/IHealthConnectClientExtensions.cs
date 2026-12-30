@@ -66,7 +66,10 @@ internal static class IHealthConnectClientExtensions
     {
         return healthDataType switch
         {
+            HealthDataType.ActivityRings => false,
             HealthDataType.HeartRateVariabilitySdnn => false,
+            HealthDataType.StateOfMind => false,
+            HealthDataType.WorkoutEffort => false,
             HealthDataType.MindfulnessSession => healthConnectClient.IsFeatureAvailable(HealthConnectFeatures.FeatureMindfulnessSession),
             _ => true
         };

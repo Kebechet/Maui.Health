@@ -65,6 +65,7 @@ NEW
 • MindfulnessSessionDto (#69): meditation and other sessions, with a type, title and notes on Android.
 • SleepSessionDto (#69): nights and naps with their stages. HealthKit has only samples, which are put together to sessions.
 • Kebechet.Types.Health (#69): SleepSessions, what puts them together, so that a watch app gets the same nights.
+• iOS only (#69): StateOfMindDto, ActivityRingsDto (only to read) and WorkoutEffortDto, how hard the user found a workout.
 • DataTypeNotSupported (#69): the error for a type that the device does not have, such as mindfulness on an older Health Connect.
 
 FIXED
