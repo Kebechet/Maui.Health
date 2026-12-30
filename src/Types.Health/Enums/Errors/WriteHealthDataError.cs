@@ -49,4 +49,10 @@ public enum WriteHealthDataError
     /// The caller's cancellation token fired while the operation waited for its permission request.
     /// </summary>
     Cancelled = 7,
+
+    /// <summary>
+    /// The health platform is there, but it has no such data type, or this version of it doesn't yet. Nothing was
+    /// written. The status of its permission is <see cref="HealthPermissionStatus.Unavailable"/>.
+    /// </summary>
+    DataTypeNotSupported = 8,
 }

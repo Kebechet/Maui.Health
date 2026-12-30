@@ -32,6 +32,7 @@ public enum HealthDataType
     LeanBodyMass,
     //MenstruationFlow,
     //MenstruationPeriod,
+    MindfulnessSession, // Note: not on every Android device, see HealthConnectFeatures.FEATURE_MINDFULNESS_SESSION
     //Nutrition,
     //OvulationTest,
     OxygenSaturation,

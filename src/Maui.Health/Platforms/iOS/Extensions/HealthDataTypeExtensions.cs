@@ -6,9 +6,35 @@ namespace Maui.Health.Platforms.iOS.Extensions;
 internal static class HealthDataTypeExtensions
 {
     /// <summary>
-    /// For the call sites that read or write a type they know HealthKit has. Throws for a data type HealthKit has no
-    /// counterpart for; use <see cref="ToHKQuantityTypeIdentifierOrNull"/> where such a type can arrive, as in a
-    /// permission request.
+    /// The type of the samples that hold the data. Throws for a data type HealthKit has no counterpart for; use
+    /// <see cref="ToHKSampleTypeOrNull"/> where such a type can arrive, as in a permission request.
+    /// </summary>
+    internal static HKSampleType ToHKSampleType(this HealthDataType healthDataType)
+    {
+        return healthDataType.ToHKSampleTypeOrNull()
+            ?? throw new ArgumentOutOfRangeException(nameof(healthDataType), healthDataType, null);
+    }
+
+    /// <returns>The type of the samples, or null for a data type HealthKit has no counterpart for.</returns>
+    internal static HKSampleType? ToHKSampleTypeOrNull(this HealthDataType healthDataType)
+    {
+        if (healthDataType == HealthDataType.MindfulnessSession)
+        {
+            return HKCategoryType.Create(HKCategoryTypeIdentifier.MindfulSession);
+        }
+
+        var quantityTypeIdentifier = healthDataType.ToHKQuantityTypeIdentifierOrNull();
+        if (quantityTypeIdentifier is null)
+        {
+            return null;
+        }
+
+        return HKQuantityType.Create(quantityTypeIdentifier.Value);
+    }
+
+    /// <summary>
+    /// For the call sites that only take a number, such as an aggregate. Throws for a data type HealthKit has no
+    /// quantity for, which includes one that it stores as a category.
     /// </summary>
     internal static HKQuantityTypeIdentifier ToHKQuantityTypeIdentifier(this HealthDataType healthDataType)
     {
@@ -21,7 +47,7 @@ internal static class HealthDataTypeExtensions
         return typeIdentifier.Value;
     }
 
-    /// <returns>The HealthKit identifier, or null for a data type HealthKit has no counterpart for.</returns>
+    /// <returns>The HealthKit identifier, or null for a data type HealthKit has no quantity for.</returns>
     internal static HKQuantityTypeIdentifier? ToHKQuantityTypeIdentifierOrNull(this HealthDataType healthDataType)
     {
         HKQuantityTypeIdentifier? typeIdentifier = healthDataType switch
@@ -49,6 +75,7 @@ internal static class HealthDataTypeExtensions
             HealthDataType.LeanBodyMass => HKQuantityTypeIdentifier.LeanBodyMass,
             //HealthDataType.MenstruationFlow => ,//a category type on iOS: menstrualFlow
             //HealthDataType.MenstruationPeriod => HKQuantityTypeIdentifier.,//not on iOS
+            //HealthDataType.MindfulnessSession => ,//a category type on iOS, see ToHKSampleTypeOrNull
             //HealthDataType.Nutrition => ,//iOS has it split to one type per nutrient
             //HealthDataType.OvulationTest => ,//a category type on iOS: ovulationTestResult
             HealthDataType.OxygenSaturation => HKQuantityTypeIdentifier.OxygenSaturation,

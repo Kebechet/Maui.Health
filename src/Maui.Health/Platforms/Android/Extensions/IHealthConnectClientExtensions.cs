@@ -1,4 +1,5 @@
 using AndroidX.Health.Connect.Client;
+using Kebechet.Types.Health.Enums;
 using Maui.Health.Platforms.Android.Callbacks;
 
 namespace Maui.Health.Platforms.Android.Extensions;
@@ -54,6 +55,20 @@ internal static class IHealthConnectClientExtensions
     internal static bool IsSkinTemperatureSupported(this IHealthConnectClient healthConnectClient)
     {
         return healthConnectClient.IsFeatureAvailable(HealthConnectFeatures.FeatureSkinTemperature);
+    }
+
+    /// <summary>
+    /// Whether this device's Health Connect has the data type. A type that came with a later version of Health Connect
+    /// must not be asked for where it is missing: the user can't grant its permission, so every request would open the
+    /// permission screen again.
+    /// </summary>
+    internal static bool IsDataTypeSupported(this IHealthConnectClient healthConnectClient, HealthDataType healthDataType)
+    {
+        return healthDataType switch
+        {
+            HealthDataType.MindfulnessSession => healthConnectClient.IsFeatureAvailable(HealthConnectFeatures.FeatureMindfulnessSession),
+            _ => true
+        };
     }
 
     /// <summary>

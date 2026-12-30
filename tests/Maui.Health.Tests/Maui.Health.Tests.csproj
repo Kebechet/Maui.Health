@@ -37,6 +37,7 @@
 		<Compile Include="..\..\src\Maui.Health\Services\PermissionRequestGate.cs" Link="Services\PermissionRequestGate.cs" />
 		<Compile Include="..\..\src\Maui.Health\Services\PermissionStatuses.cs" Link="Services\PermissionStatuses.cs" />
 		<Compile Include="..\..\src\Maui.Health\Services\PermissionRequestErrors.cs" Link="Services\PermissionRequestErrors.cs" />
+		<Compile Include="..\..\src\Maui.Health\Services\UnsupportedDataTypes.cs" Link="Services\UnsupportedDataTypes.cs" />
 		<Compile Include="..\..\src\Maui.Health\Services\MirroredWorkout.cs" Link="Services\MirroredWorkout.cs" />
 		<Compile Include="..\..\src\Maui.Health\Services\IMirroredWorkoutSession.cs" Link="Services\IMirroredWorkoutSession.cs" />
 		<Compile Include="..\..\src\Maui.Health\Services\IMirroredWorkoutService.cs" Link="Services\IMirroredWorkoutService.cs" />

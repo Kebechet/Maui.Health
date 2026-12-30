@@ -16,18 +16,23 @@ internal static class HealthConnectPermissions
 
     /// <summary>
     /// One status per read and per write: a permission requested as read and write is reported as two.
-    /// Health Connect only tells which permissions are granted, so anything else is <see cref="HealthPermissionStatus.Denied"/>.
+    /// Health Connect only tells which permissions are granted, so anything else is <see cref="HealthPermissionStatus.Denied"/>,
+    /// except for a data type <paramref name="isSupported"/> rejects: this device's Health Connect doesn't have it, and
+    /// it is <see cref="HealthPermissionStatus.Unavailable"/>.
     /// </summary>
     internal static List<HealthPermissionStatusResult> ToStatuses(
         IEnumerable<HealthPermissionDto> permissions,
-        IReadOnlySet<string> grantedPermissions)
+        IReadOnlySet<string> grantedPermissions,
+        Func<HealthDataType, bool> isSupported)
     {
         return permissions
             .SelectMany(permission => permission.ToSingleAccessPermissions())
             .Select(permission => new HealthPermissionStatusResult
             {
                 Permission = permission,
-                Status = ToStatus(grantedPermissions, permission.ToStrings().Single()),
+                Status = isSupported(permission.HealthDataType)
+                    ? ToStatus(grantedPermissions, permission.ToStrings().Single())
+                    : HealthPermissionStatus.Unavailable,
             })
             .ToList();
     }
@@ -40,11 +45,12 @@ internal static class HealthConnectPermissions
     internal static RequestPermissionResult ToRequestResult(
         IList<HealthPermissionDto> requestedPermissions,
         IReadOnlySet<string> grantedPermissions,
+        Func<HealthDataType, bool> isSupported,
         bool isFullHistoryReadRequested,
         bool isBackgroundReadRequested,
         bool isPermissionScreenShown)
     {
-        var permissionStatuses = ToStatuses(requestedPermissions, grantedPermissions);
+        var permissionStatuses = ToStatuses(requestedPermissions, grantedPermissions, isSupported);
         var deniedPermissions = PermissionStatuses.ToDenied(permissionStatuses);
 
         return new RequestPermissionResult

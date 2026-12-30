@@ -225,13 +225,7 @@ public partial class HealthService : IHealthService
             return HKWorkoutType.WorkoutType;
         }
 
-        var quantityTypeIdentifier = healthDataType.ToHKQuantityTypeIdentifierOrNull();
-        if (quantityTypeIdentifier is null)
-        {
-            return null;
-        }
-
-        return HKQuantityType.Create(quantityTypeIdentifier.Value);
+        return healthDataType.ToHKSampleTypeOrNull();
     }
 
     //https://github.com/Kebechet/Maui.Health/pull/8/files
@@ -259,6 +253,12 @@ public partial class HealthService : IHealthService
             _logger.LogInformation("iOS GetHealthDataAsync<{DtoName}>: StartTime: {StartTime} (Local: {LocalStart}), EndTime: {EndTime} (Local: {LocalEnd})",
                 typeof(TDto).Name, timeRange.StartTime, timeRange.StartTime.LocalDateTime, timeRange.EndTime, timeRange.EndTime.LocalDateTime);
 
+            var healthDataType = MetricDtoExtensions.GetHealthDataType<TDto>();
+            if (!HasHealthKitType(healthDataType))
+            {
+                return UnsupportedDataTypes.ToReadResult<HealthDataReadResult<TDto>>(healthDataType);
+            }
+
             if (shouldCheckPermissions)
             {
                 var permission = MetricDtoExtensions.GetRequiredPermission<TDto>();
@@ -269,15 +269,11 @@ public partial class HealthService : IHealthService
                 }
             }
 
-            var healthDataType = MetricDtoExtensions.GetHealthDataType<TDto>();
-
             // Special handling for BloodPressureDto - split into systolic/diastolic on iOS
             //if (typeof(TDto) == typeof(BloodPressureDto))
             //{
             //    return await GetBloodPressureAsync<TDto>(from, to, cancellationToken);
             //}
-
-            var quantityType = HKQuantityType.Create(healthDataType.ToHKQuantityTypeIdentifier())!;
 
             var predicate = HKQuery.GetPredicateForSamples(
                 timeRange.StartTime.ToNSDate(),
@@ -288,18 +284,19 @@ public partial class HealthService : IHealthService
             // Use HKStatisticsQuery for cumulative types (steps, calories, distance) to deduplicate
             if (IsCumulativeType<TDto>())
             {
+                var quantityType = HKQuantityType.Create(healthDataType.ToHKQuantityTypeIdentifier())!;
                 return await GetCumulativeHealthDataAsync<TDto>(quantityType, predicate, timeRange, healthDataType, cancellationToken);
             }
 
-            var tcs = new TaskCompletionSource<(IReadOnlyList<HKQuantitySample> Samples, NSError? Error)>();
+            var tcs = new TaskCompletionSource<(IReadOnlyList<HKSample> Samples, NSError? Error)>();
 
             // Use HKSampleQuery to get individual records (for non-cumulative types like heart rate, weight)
             var query = new HKSampleQuery(
-                quantityType,
+                healthDataType.ToHKSampleType(),
                 predicate,
                 _healthRateLimit,
                 [new NSSortDescriptor(HKSample.SortIdentifierStartDate, false)],
-                (sampleQuery, results, error) => tcs.TrySetResult(([.. results?.OfType<HKQuantitySample>() ?? []], error))
+                (sampleQuery, results, error) => tcs.TrySetResult((results ?? [], error))
             );
 
             using var store = new HKHealthStore();
@@ -360,6 +357,12 @@ public partial class HealthService : IHealthService
         {
             _logger.LogInformation("iOS WriteHealthDataAsync<{DtoName}> ({Count} records)", typeof(TDto).Name, items.Count);
 
+            var healthDataType = MetricDtoExtensions.GetWriteHealthDataType<TDto>();
+            if (!HasHealthKitType(healthDataType))
+            {
+                return new WriteHealthDataResult { Error = WriteHealthDataError.DataTypeNotSupported };
+            }
+
             if (shouldCheckPermissions)
             {
                 var requiredPermission = MetricDtoExtensions.GetRequiredWritePermission<TDto>();
@@ -388,7 +391,7 @@ public partial class HealthService : IHealthService
                     var seriesValues = item.ToHKSeriesValues();
                     if (seriesValues.Any())
                     {
-                        var quantityType = HKQuantityType.Create(MetricDtoExtensions.GetWriteHealthDataType<TDto>().ToHKQuantityTypeIdentifier())!;
+                        var quantityType = HKQuantityType.Create(healthDataType.ToHKQuantityTypeIdentifier())!;
                         var series = await healthStore.SaveSeries(quantityType, seriesValues, HKQuantitySampleExtensions.CreateSyncMetadata(), cancellationToken);
                         if (series is null)
                         {
@@ -471,6 +474,12 @@ public partial class HealthService : IHealthService
         {
             _logger.LogInformation("iOS UpdateHealthData<{DtoName}> ({RecordId})", typeof(TDto).Name, recordId);
 
+            var healthDataType = MetricDtoExtensions.GetWriteHealthDataType<TDto>();
+            if (!HasHealthKitType(healthDataType))
+            {
+                return new UpdateHealthDataResult { Error = UpdateHealthDataError.DataTypeNotSupported };
+            }
+
             if (shouldCheckPermissions)
             {
                 var requiredPermission = MetricDtoExtensions.GetRequiredWritePermission<TDto>();
@@ -491,12 +500,9 @@ public partial class HealthService : IHealthService
                 return new UpdateHealthDataResult { Error = UpdateHealthDataError.InvalidRecordId };
             }
 
-            var healthDataType = MetricDtoExtensions.GetWriteHealthDataType<TDto>();
-            var quantityType = HKQuantityType.Create(healthDataType.ToHKQuantityTypeIdentifier())!;
-
             using var healthStore = new HKHealthStore();
 
-            var existing = await healthStore.FindSampleById(quantityType, recordId, cancellationToken);
+            var existing = await healthStore.FindSampleById(healthDataType.ToHKSampleType(), recordId, cancellationToken);
             if (existing is null)
             {
                 _logger.LogWarning("iOS Update: Record {RecordId} not found for {DtoName}", recordId, typeof(TDto).Name);
@@ -534,6 +540,7 @@ public partial class HealthService : IHealthService
             var seriesValues = item.ToHKSeriesValues();
             if (seriesValues.Any())
             {
+                var quantityType = HKQuantityType.Create(healthDataType.ToHKQuantityTypeIdentifier())!;
                 var metadata = HKQuantitySampleExtensions.CreateSyncMetadata(syncId, syncVersion.Value + 1);
                 newSample = await healthStore.SaveSeries(quantityType, seriesValues, metadata, cancellationToken);
                 saved = newSample is not null;
@@ -598,6 +605,12 @@ public partial class HealthService : IHealthService
 
         try
         {
+            var healthDataType = MetricDtoExtensions.GetHealthDataType<TDto>();
+            if (!HasHealthKitType(healthDataType))
+            {
+                return UnsupportedDataTypes.ToReadResult<HealthRecordReadResult<TDto>>(healthDataType);
+            }
+
             if (shouldCheckPermissions)
             {
                 var permission = MetricDtoExtensions.GetRequiredPermission<TDto>();
@@ -616,16 +629,13 @@ public partial class HealthService : IHealthService
                 };
             }
 
-            var healthDataType = MetricDtoExtensions.GetHealthDataType<TDto>();
-            var quantityType = HKQuantityType.Create(healthDataType.ToHKQuantityTypeIdentifier())!;
-
             var uuid = new NSUuid(guid.ToString());
             var predicate = HKQuery.GetPredicateForObject(uuid);
 
             var tcs = new TaskCompletionSource<(HKSample[]? Samples, NSError? Error)>();
 
             var query = new HKSampleQuery(
-                quantityType,
+                healthDataType.ToHKSampleType(),
                 predicate,
                 1,
                 null,
@@ -659,7 +669,7 @@ public partial class HealthService : IHealthService
                 };
             }
 
-            var sample = samples.FirstOrDefault() as HKQuantitySample;
+            var sample = samples.FirstOrDefault();
             if (sample is null)
             {
                 // Null sample = platform confirmed no such record; success with Record=null.
@@ -693,6 +703,12 @@ public partial class HealthService : IHealthService
 
         try
         {
+            var healthDataType = MetricDtoExtensions.GetHealthDataType<TDto>();
+            if (!HasHealthKitType(healthDataType))
+            {
+                return false;
+            }
+
             if (shouldCheckPermissions)
             {
                 var readPermission = MetricDtoExtensions.GetRequiredPermission<TDto>();
@@ -708,11 +724,8 @@ public partial class HealthService : IHealthService
                 }
             }
 
-            var healthDataType = MetricDtoExtensions.GetHealthDataType<TDto>();
-            var quantityType = HKQuantityType.Create(healthDataType.ToHKQuantityTypeIdentifier())!;
-
             using var store = new HKHealthStore();
-            var sample = await store.FindSampleById(quantityType, id, cancellationToken);
+            var sample = await store.FindSampleById(healthDataType.ToHKSampleType(), id, cancellationToken);
             if (sample is null)
             {
                 _logger.LogWarning("iOS Delete: Record {Id} not found for {DtoName}", id, typeof(TDto).Name);
@@ -757,6 +770,12 @@ public partial class HealthService : IHealthService
 
         try
         {
+            var healthDataType = MetricDtoExtensions.GetHealthDataType<TDto>();
+            if (!HasHealthKitType(healthDataType))
+            {
+                return UnsupportedDataTypes.ToReadResult<AggregatedReadResult>(healthDataType);
+            }
+
             if (shouldCheckPermissions)
             {
                 var permission = MetricDtoExtensions.GetRequiredPermission<TDto>();
@@ -766,9 +785,6 @@ public partial class HealthService : IHealthService
                     return PermissionRequestErrors.ToReadResult<AggregatedReadResult>(permissionResult);
                 }
             }
-
-            var healthDataType = MetricDtoExtensions.GetHealthDataType<TDto>();
-            var quantityType = HKQuantityType.Create(healthDataType.ToHKQuantityTypeIdentifier())!;
 
             var predicate = HKQuery.GetPredicateForSamples(
                 timeRange.StartTime.ToNSDate(),
@@ -784,6 +800,7 @@ public partial class HealthService : IHealthService
             }
 
             var (statisticsOption, healthKitUnit, unit) = statisticsInfo.Value;
+            var quantityType = HKQuantityType.Create(healthDataType.ToHKQuantityTypeIdentifier())!;
 
             var tcs = new TaskCompletionSource<AggregatedReadResult>();
 
@@ -946,6 +963,12 @@ public partial class HealthService : IHealthService
 
         try
         {
+            var healthDataType = MetricDtoExtensions.GetHealthDataType<TDto>();
+            if (!HasHealthKitType(healthDataType))
+            {
+                return UnsupportedDataTypes.ToReadResult<AggregatedIntervalReadResult>(healthDataType);
+            }
+
             if (shouldCheckPermissions)
             {
                 var permission = MetricDtoExtensions.GetRequiredPermission<TDto>();
@@ -955,9 +978,6 @@ public partial class HealthService : IHealthService
                     return PermissionRequestErrors.ToReadResult<AggregatedIntervalReadResult>(permissionResult);
                 }
             }
-
-            var healthDataType = MetricDtoExtensions.GetHealthDataType<TDto>();
-            var quantityType = HKQuantityType.Create(healthDataType.ToHKQuantityTypeIdentifier())!;
 
             // Snap the start instant to the calendar-day boundary in `timeZone` so bucket
             // anchors fall on local midnight. Without this, HKStatisticsCollectionQuery would
@@ -978,6 +998,7 @@ public partial class HealthService : IHealthService
             }
 
             var (statisticsOption, healthKitUnit, unit) = statisticsInfo.Value;
+            var quantityType = HKQuantityType.Create(healthDataType.ToHKQuantityTypeIdentifier())!;
             var isCumulative = IsCumulativeType(healthDataType);
 
             var tcs = new TaskCompletionSource<AggregatedIntervalReadResult>();
@@ -1106,13 +1127,9 @@ public partial class HealthService : IHealthService
                     continue;
                 }
 
-                var quantityType = HKQuantityType.Create(healthDataType.ToHKQuantityTypeIdentifier());
-                if (quantityType is null)
-                {
-                    continue;
-                }
+                var sampleType = healthDataType.ToHKSampleType();
 
-                var result = await RunAnchoredQuery(store, quantityType, HKQueryAnchor.Create(0), cancellationToken);
+                var result = await RunAnchoredQuery(store, sampleType, HKQueryAnchor.Create(0), cancellationToken);
 
                 if (result.Anchor is not null)
                 {
@@ -1180,17 +1197,13 @@ public partial class HealthService : IHealthService
                     continue;
                 }
 
-                var quantityType = HKQuantityType.Create(healthDataType.ToHKQuantityTypeIdentifier());
-                if (quantityType is null)
-                {
-                    continue;
-                }
+                var sampleType = healthDataType.ToHKSampleType();
 
                 var anchor = anchors.TryGetValue(dtString!, out var anchorBase64)
                     ? DeserializeAnchor(anchorBase64)
                     : HKQueryAnchor.Create(0);
 
-                var result = await RunAnchoredQuery(store, quantityType, anchor, cancellationToken);
+                var result = await RunAnchoredQuery(store, sampleType, anchor, cancellationToken);
 
                 if (result.Added is not null)
                 {
@@ -1247,14 +1260,14 @@ public partial class HealthService : IHealthService
 
     private async Task<(HKSample[]? Added, HKDeletedObject[]? Deleted, HKQueryAnchor? Anchor)> RunAnchoredQuery(
         HKHealthStore store,
-        HKQuantityType quantityType,
+        HKSampleType sampleType,
         HKQueryAnchor anchor,
         CancellationToken cancellationToken)
     {
         var tcs = new TaskCompletionSource<(HKSample[]?, HKDeletedObject[]?, HKQueryAnchor?)>();
 
         var query = new HKAnchoredObjectQuery(
-            quantityType,
+            sampleType,
             null,
             anchor,
             0,

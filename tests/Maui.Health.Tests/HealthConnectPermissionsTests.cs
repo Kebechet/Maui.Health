@@ -26,6 +26,8 @@ public class HealthConnectPermissionsTests
         PermissionType = PermissionType.Read | PermissionType.Write,
     };
 
+    private static readonly Func<HealthDataType, bool> _isEveryTypeSupported = _ => true;
+
     [Fact]
     public void ToRequestResult_DataTypesGrantedAndExtrasRefused_IsSuccessWithTheExtrasReportedApart()
     {
@@ -36,6 +38,7 @@ public class HealthConnectPermissionsTests
         var result = HealthConnectPermissions.ToRequestResult(
             [_readSteps],
             grantedPermissions,
+            _isEveryTypeSupported,
             isFullHistoryReadRequested: true,
             isBackgroundReadRequested: true,
             isPermissionScreenShown: true);
@@ -64,6 +67,7 @@ public class HealthConnectPermissionsTests
         var result = HealthConnectPermissions.ToRequestResult(
             [_readSteps],
             grantedPermissions,
+            _isEveryTypeSupported,
             isFullHistoryReadRequested: true,
             isBackgroundReadRequested: true,
             isPermissionScreenShown: false);
@@ -84,6 +88,7 @@ public class HealthConnectPermissionsTests
         var result = HealthConnectPermissions.ToRequestResult(
             [_readSteps],
             grantedPermissions,
+            _isEveryTypeSupported,
             isFullHistoryReadRequested: false,
             isBackgroundReadRequested: false,
             isPermissionScreenShown: false);
@@ -103,6 +108,7 @@ public class HealthConnectPermissionsTests
         var result = HealthConnectPermissions.ToRequestResult(
             [_readSteps, _readWriteWeight],
             grantedPermissions,
+            _isEveryTypeSupported,
             isFullHistoryReadRequested: false,
             isBackgroundReadRequested: false,
             isPermissionScreenShown: true);
@@ -193,11 +199,60 @@ public class HealthConnectPermissionsTests
         var grantedPermissions = new HashSet<string> { "android.permission.health.WRITE_DISTANCE" };
 
         // Act
-        var statuses = HealthConnectPermissions.ToStatuses([writeDistance], grantedPermissions);
+        var statuses = HealthConnectPermissions.ToStatuses([writeDistance], grantedPermissions, _isEveryTypeSupported);
 
         // Assert
         var status = Assert.Single(statuses);
         Assert.Equal(HealthPermissionStatus.Granted, status.Status);
+    }
+
+    [Theory]
+    [InlineData(HealthDataType.ExerciseSession, "android.permission.health.READ_EXERCISE")]
+    [InlineData(HealthDataType.MindfulnessSession, "android.permission.health.READ_MINDFULNESS")]
+    public void ToStatuses_Session_UsesHealthConnectsShorterName(HealthDataType healthDataType, string grantedPermission)
+    {
+        // Arrange
+        var readSession = new HealthPermissionDto { HealthDataType = healthDataType, PermissionType = PermissionType.Read };
+        var grantedPermissions = new HashSet<string> { grantedPermission };
+
+        // Act
+        var statuses = HealthConnectPermissions.ToStatuses([readSession], grantedPermissions, _isEveryTypeSupported);
+
+        // Assert
+        var status = Assert.Single(statuses);
+        Assert.Equal(HealthPermissionStatus.Granted, status.Status);
+    }
+
+    /// <summary>
+    /// Denied would say that the user refused it, and an app would send them to the settings, where it isn't.
+    /// </summary>
+    [Fact]
+    public void ToRequestResult_TypeHealthConnectDoesNotHave_ReportsItUnavailableAndTheOthersAsTheyAre()
+    {
+        // Arrange
+        var readMindfulness = new HealthPermissionDto
+        {
+            HealthDataType = HealthDataType.MindfulnessSession,
+            PermissionType = PermissionType.Read,
+        };
+        var grantedPermissions = new HashSet<string> { ReadSteps };
+
+        // Act
+        var result = HealthConnectPermissions.ToRequestResult(
+            [_readSteps, readMindfulness],
+            grantedPermissions,
+            healthDataType => healthDataType != HealthDataType.MindfulnessSession,
+            isFullHistoryReadRequested: false,
+            isBackgroundReadRequested: false,
+            isPermissionScreenShown: false);
+
+        // Assert
+        Assert.Equal(RequestPermissionError.MissingPermissions, result.Error);
+        Assert.Equal(
+            [HealthPermissionStatus.Granted, HealthPermissionStatus.Unavailable],
+            result.PermissionStatuses.Select(x => x.Status));
+        var deniedPermission = Assert.Single(result.DeniedPermissions);
+        Assert.Equal(HealthDataType.MindfulnessSession, deniedPermission.HealthDataType);
     }
 
     [Fact]
@@ -212,7 +267,7 @@ public class HealthConnectPermissionsTests
         var grantedPermissions = new HashSet<string> { WriteWeight };
 
         // Act
-        var statuses = HealthConnectPermissions.ToStatuses([writeWeight], grantedPermissions);
+        var statuses = HealthConnectPermissions.ToStatuses([writeWeight], grantedPermissions, _isEveryTypeSupported);
 
         // Assert
         var status = Assert.Single(statuses);
@@ -227,7 +282,7 @@ public class HealthConnectPermissionsTests
         var grantedPermissions = new HashSet<string> { ReadWeight };
 
         // Act
-        var statuses = HealthConnectPermissions.ToStatuses([_readSteps, _readWriteWeight], grantedPermissions);
+        var statuses = HealthConnectPermissions.ToStatuses([_readSteps, _readWriteWeight], grantedPermissions, _isEveryTypeSupported);
 
         // Assert
         Assert.Equal(3, statuses.Count);
@@ -252,6 +307,7 @@ public class HealthConnectPermissionsTests
         var result = HealthConnectPermissions.ToRequestResult(
             [_readSteps, _readWriteWeight],
             grantedPermissions,
+            _isEveryTypeSupported,
             isFullHistoryReadRequested: false,
             isBackgroundReadRequested: false,
             isPermissionScreenShown: false);

@@ -42,10 +42,15 @@ Feel free to contribute ❤️
 | **Body Fat** | ✅ BodyFatRecord | ✅ BodyFatPercentage | ✅ [`BodyFatDto`](src/Maui.Health/Models/Metrics/BodyFatDto.cs) |
 | **Lean Body Mass** | ✅ LeanBodyMassRecord | ✅ LeanBodyMass | ❌ N/A |
 | **Hydration** | ✅ HydrationRecord | ✅ DietaryWater | ✅ [`HydrationDto`](src/Types.Health/Models/Metrics/HydrationDto.cs) |
+| **Mindfulness Session** | ✅ MindfulnessSessionRecord, only on devices with a newer Health Connect | ✅ MindfulSession | ✅ [`MindfulnessSessionDto`](src/Types.Health/Models/Metrics/MindfulnessSessionDto.cs) |
 | **VO2 Max** | ✅ Vo2MaxRecord | ✅ VO2Max | ✅ [`Vo2MaxDto`](src/Maui.Health/Models/Metrics/Vo2MaxDto.cs) |
 | **Resting Heart Rate** | ✅ RestingHeartRateRecord | ✅ RestingHeartRate | ✅ [`RestingHeartRateDto`](src/Types.Health/Models/Metrics/RestingHeartRateDto.cs) |
 | **Heart Rate Variability** | ✅ HeartRateVariabilityRmssdRecord | ✅ HeartRateVariabilitySdnn (another statistic, not comparable) | ❌ N/A |
 | **Blood Pressure** | ✅ BloodPressureRecord | ✅ Split into Systolic/Diastolic | 🚧 WIP (commented out) |
+
+A device can lack a type, because its platform never had it or because its Health Connect is too old for it. That is not
+the same as no data: a read, write or update of such a type fails with `DataTypeNotSupported`, without asking the user
+for anything, and the status of its permission is `Unavailable`.
 
 ## Kebechet.Types.Health
 

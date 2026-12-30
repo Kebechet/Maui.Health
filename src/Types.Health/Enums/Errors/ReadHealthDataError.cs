@@ -35,4 +35,12 @@ public enum ReadHealthDataError
     /// on this device until the platform is available.
     /// </summary>
     SdkUnavailable,
+
+    /// <summary>
+    /// The health platform is there, but it has no such data type, or this version of it doesn't yet. Not the same as
+    /// no data: the read can't succeed on this device. The status of its permission is
+    /// <see cref="HealthPermissionStatus.Unavailable"/>, which <c>IHealthService.GetPermissionStatuses</c> tells
+    /// without a read.
+    /// </summary>
+    DataTypeNotSupported,
 }
