@@ -1,3 +1,4 @@
+using System.Runtime.Versioning;
 using Foundation;
 using HealthKit;
 using Kebechet.Types.Health.Constants;
@@ -37,6 +38,7 @@ internal static class HKQuantitySampleExtensions
             nameof(Vo2MaxDto) => sample.ToVo2MaxDto() as TDto,
             nameof(RestingHeartRateDto) => sample.ToRestingHeartRateDto() as TDto,
             nameof(HeartRateVariabilitySdnnDto) => sample.ToHeartRateVariabilitySdnnDto() as TDto,
+            nameof(WorkoutEffortDto) when OperatingSystem.IsIOSVersionAtLeast(18) => sample.ToWorkoutEffortDto() as TDto,
             nameof(OxygenSaturationDto) => sample.ToOxygenSaturationDto() as TDto,
             nameof(HydrationDto) => sample.ToHydrationDto() as TDto,
             _ => null
@@ -273,6 +275,25 @@ internal static class HKQuantitySampleExtensions
         };
     }
 
+    [SupportedOSPlatform("ios18.0")]
+    public static WorkoutEffortDto ToWorkoutEffortDto(this HKQuantitySample sample)
+    {
+        var startTime = sample.ToRecordingDateTimeOffset(sample.StartDate);
+        var endTime = sample.ToRecordingDateTimeOffset(sample.EndDate);
+
+        return new WorkoutEffortDto
+        {
+            Id = sample.Uuid.ToString(),
+            DataOrigin = sample.SourceRevision?.Source?.BundleIdentifier,
+            DataSdk = HealthDataSdk.AppleHealthKit,
+            Device = CreateDeviceDetail(sample.Device),
+            Timestamp = startTime,
+            Score = sample.Quantity.GetDoubleValue(HKUnit.AppleEffortScoreUnit),
+            StartTime = startTime,
+            EndTime = endTime
+        };
+    }
+
     public static OxygenSaturationDto ToOxygenSaturationDto(this HKQuantitySample sample)
     {
         var decimalValue = sample.Quantity.GetDoubleValue(HKUnit.Percent); // HKUnit.Percent is 0-1
@@ -330,6 +351,7 @@ internal static class HKQuantitySampleExtensions
             OxygenSaturationWriteData oxygenSaturationWrite => oxygenSaturationWrite.ToHKQuantitySample(),
             HydrationWriteData hydrationWrite => hydrationWrite.ToHKQuantitySample(),
             MindfulnessSessionWriteData mindfulnessSessionWrite => mindfulnessSessionWrite.ToHKCategorySample(CreateSyncMetadata()),
+            StateOfMindWriteData stateOfMindWrite when OperatingSystem.IsIOSVersionAtLeast(18) => stateOfMindWrite.ToHKStateOfMind(CreateSyncMetadata()),
             _ => throw new NotImplementedException($"DTO type {dto.GetType().Name} is not implemented for write operation")
         };
     }
@@ -357,6 +379,7 @@ internal static class HKQuantitySampleExtensions
             OxygenSaturationWriteData oxygenSaturationWrite => oxygenSaturationWrite.ToHKQuantitySample(metadata),
             HydrationWriteData hydrationWrite => hydrationWrite.ToHKQuantitySample(metadata),
             MindfulnessSessionWriteData mindfulnessSessionWrite => mindfulnessSessionWrite.ToHKCategorySample(metadata),
+            StateOfMindWriteData stateOfMindWrite when OperatingSystem.IsIOSVersionAtLeast(18) => stateOfMindWrite.ToHKStateOfMind(metadata),
             _ => throw new NotImplementedException($"DTO type {dto.GetType().Name} is not implemented for write operation")
         };
     }

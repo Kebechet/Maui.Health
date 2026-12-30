@@ -1,4 +1,5 @@
-﻿using System.Text.Json;
+﻿using System.Runtime.Versioning;
+using System.Text.Json;
 using Foundation;
 using HealthKit;
 using Kebechet.Types.Health.Constants;
@@ -53,7 +54,8 @@ public partial class HealthService : IHealthService
                 {
                     readTypes.Add(type);
                 }
-                if (permission.PermissionType.HasFlag(PermissionType.Write))
+                // HealthKit throws for a write type that no app can write, such as the activity rings
+                if (permission.PermissionType.HasFlag(PermissionType.Write) && type is HKSampleType)
                 {
                     writeTypes.Add(type);
                 }
@@ -161,7 +163,7 @@ public partial class HealthService : IHealthService
     private static HealthPermissionStatus GetWriteStatus(HKHealthStore healthStore, HealthDataType healthDataType)
     {
         var type = ToHKObjectType(healthDataType);
-        if (type is null)
+        if (type is not HKSampleType)
         {
             return HealthPermissionStatus.Unavailable;
         }
@@ -226,6 +228,11 @@ public partial class HealthService : IHealthService
             return HKWorkoutType.WorkoutType;
         }
 
+        if (healthDataType == HealthDataType.ActivityRings)
+        {
+            return HKObjectType.ActivitySummaryType;
+        }
+
         return healthDataType.ToHKSampleTypeOrNull();
     }
 
@@ -281,6 +288,14 @@ public partial class HealthService : IHealthService
                 using var sleepStore = new HKHealthStore();
                 var sleepSessions = await sleepStore.ReadSleepSessions(timeRange, cancellationToken);
                 return new HealthDataReadResult<TDto> { Records = [.. sleepSessions.OfType<TDto>()] };
+            }
+
+            if (healthDataType == HealthDataType.ActivityRings)
+            {
+                using var ringsStore = new HKHealthStore();
+                var (firstDay, lastDay) = ActivityRingDays.FromTimeRange(timeRange, TimeZoneInfo.Local);
+                var activityRings = await ringsStore.ReadActivityRings(firstDay, lastDay, cancellationToken);
+                return new HealthDataReadResult<TDto> { Records = [.. activityRings.OfType<TDto>()] };
             }
 
             var predicate = HKQuery.GetPredicateForSamples(
@@ -389,7 +404,7 @@ public partial class HealthService : IHealthService
             using var healthStore = new HKHealthStore();
             var samples = new List<HKObject>();
             var plainSamples = new List<HKObject>();
-            var savedSeries = new List<HKObject>();
+            var savedAlone = new List<HKObject>();
             var isEverySampleSaved = false;
 
             try
@@ -407,7 +422,7 @@ public partial class HealthService : IHealthService
                             return new WriteHealthDataResult { Error = WriteHealthDataError.PlatformWriteFailed };
                         }
 
-                        savedSeries.Add(series);
+                        savedAlone.Add(series);
                         samples.Add(series);
                         continue;
                     }
@@ -418,6 +433,21 @@ public partial class HealthService : IHealthService
                         var sleepSamples = sleepSession.ToHKCategorySamples();
                         plainSamples.AddRange(sleepSamples);
                         samples.Add(sleepSamples[0]);
+                        continue;
+                    }
+
+                    var workoutEffort = item as WorkoutEffortWriteData;
+                    if (workoutEffort is not null && OperatingSystem.IsIOSVersionAtLeast(18))
+                    {
+                        var score = await healthStore.SaveWorkoutEffort(workoutEffort, HKQuantitySampleExtensions.CreateSyncMetadata(), cancellationToken);
+                        if (score is null)
+                        {
+                            _logger.LogWarning("iOS Write: Failed to save the effort of workout {WorkoutId}", workoutEffort.WorkoutId);
+                            return new WriteHealthDataResult { Error = WriteHealthDataError.PlatformWriteFailed };
+                        }
+
+                        savedAlone.Add(score);
+                        samples.Add(score);
                         continue;
                     }
 
@@ -432,8 +462,8 @@ public partial class HealthService : IHealthService
                     samples.Add(sample);
                 }
 
-                var isOnlySeries = savedSeries.Any() && !plainSamples.Any();
-                isEverySampleSaved = isOnlySeries || await healthStore.SaveAll([.. plainSamples], cancellationToken);
+                var isNothingLeftToSave = savedAlone.Any() && !plainSamples.Any();
+                isEverySampleSaved = isNothingLeftToSave || await healthStore.SaveAll([.. plainSamples], cancellationToken);
                 if (!isEverySampleSaved)
                 {
                     _logger.LogWarning("iOS Write: Failed to save {Count} {DtoName} records", samples.Count, typeof(TDto).Name);
@@ -442,12 +472,13 @@ public partial class HealthService : IHealthService
             }
             finally
             {
-                // HealthKit saves each series on its own, so a write that fails later has to take the saved ones back.
+                // HealthKit saves each series and each effort score on its own, so a write that fails later has to take
+                // the saved ones back.
                 if (!isEverySampleSaved)
                 {
-                    foreach (var series in savedSeries)
+                    foreach (var savedSample in savedAlone)
                     {
-                        await healthStore.Delete(series, CancellationToken.None);
+                        await healthStore.Delete(savedSample, CancellationToken.None);
                     }
                 }
             }
@@ -545,6 +576,12 @@ public partial class HealthService : IHealthService
                 return await UpdateSleepSession(healthStore, recordId, sleepSession, cancellationToken);
             }
 
+            var workoutEffort = item as WorkoutEffortWriteData;
+            if (workoutEffort is not null && OperatingSystem.IsIOSVersionAtLeast(18))
+            {
+                return await UpdateWorkoutEffort(healthStore, existing, workoutEffort, cancellationToken);
+            }
+
             // The sync identifier + version pair is what HealthKit keys atomic replacement off of.
             // Records written by older SDK versions (before stamping was introduced) or by third-party
             // apps that don't stamp will be missing one or both — they can't be updated in place and
@@ -638,6 +675,27 @@ public partial class HealthService : IHealthService
         return new UpdateHealthDataResult { RecordId = newSamples[0].Uuid.ToString() };
     }
 
+    /// <summary>
+    /// A new score already takes the place of the app's earlier one, but only for the same workout.
+    /// </summary>
+    [SupportedOSPlatform("ios18.0")]
+    private static async Task<UpdateHealthDataResult> UpdateWorkoutEffort(HKHealthStore healthStore, HKSample existing, WorkoutEffortWriteData workoutEffort, CancellationToken cancellationToken)
+    {
+        var score = await healthStore.SaveWorkoutEffort(workoutEffort, HKQuantitySampleExtensions.CreateSyncMetadata(), cancellationToken);
+        if (score is null)
+        {
+            return new UpdateHealthDataResult { Error = UpdateHealthDataError.UnexpectedException };
+        }
+
+        var remaining = await healthStore.FindSampleById(HealthDataType.WorkoutEffort.ToHKSampleType(), existing.Uuid.ToString(), cancellationToken);
+        if (remaining is not null)
+        {
+            await healthStore.Delete(remaining, CancellationToken.None);
+        }
+
+        return new UpdateHealthDataResult { RecordId = score.Uuid.ToString() };
+    }
+
     //https://github.com/Kebechet/Maui.Health/pull/8/files
     //Split to `public partial` and `private async` method because of trimmer/linker issue
     public partial Task<HealthRecordReadResult<TDto>> GetHealthRecord<TDto>(string id, bool shouldCheckPermissions, CancellationToken cancellationToken)
@@ -674,6 +732,11 @@ public partial class HealthService : IHealthService
                 {
                     return PermissionRequestErrors.ToReadResult<HealthRecordReadResult<TDto>>(permissionResult);
                 }
+            }
+
+            if (healthDataType == HealthDataType.ActivityRings)
+            {
+                return await GetActivityRingsOfDay<TDto>(id, cancellationToken);
             }
 
             if (!Guid.TryParse(id, out var guid))
@@ -747,6 +810,23 @@ public partial class HealthService : IHealthService
         }
     }
 
+    private static async Task<HealthRecordReadResult<TDto>> GetActivityRingsOfDay<TDto>(string id, CancellationToken cancellationToken)
+        where TDto : HealthMetricBase
+    {
+        var day = ActivityRingDays.FromId(id);
+        if (day is null)
+        {
+            return new HealthRecordReadResult<TDto>
+            {
+                ErrorException = new ArgumentException($"The id of activity rings is a day such as 2026-12-30; got '{id}'.", nameof(id)),
+            };
+        }
+
+        using var store = new HKHealthStore();
+        var activityRings = await store.ReadActivityRings(day.Value, day.Value, cancellationToken);
+        return new HealthRecordReadResult<TDto> { Record = activityRings.FirstOrDefault() as TDto };
+    }
+
     //https://github.com/Kebechet/Maui.Health/pull/8/files
     //Split to `public partial` and `private async` method because of trimmer/linker issue
     public partial Task<bool> DeleteHealthData<TDto>(string id, bool shouldCheckPermissions, CancellationToken cancellationToken)
@@ -766,7 +846,7 @@ public partial class HealthService : IHealthService
         try
         {
             var healthDataType = MetricDtoExtensions.GetHealthDataType<TDto>();
-            if (!HasHealthKitType(healthDataType))
+            if (healthDataType.ToHKSampleTypeOrNull() is null)
             {
                 return false;
             }

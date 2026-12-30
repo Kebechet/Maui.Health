@@ -48,6 +48,9 @@ Feel free to contribute ❤️
 | **Resting Heart Rate** | ✅ RestingHeartRateRecord | ✅ RestingHeartRate | ✅ [`RestingHeartRateDto`](src/Types.Health/Models/Metrics/RestingHeartRateDto.cs) |
 | **Heart Rate Variability** (RMSSD) | ✅ HeartRateVariabilityRmssdRecord | ❌ N/A | ✅ [`HeartRateVariabilityRmssdDto`](src/Types.Health/Models/Metrics/HeartRateVariabilityRmssdDto.cs) |
 | **Heart Rate Variability** (SDNN, another statistic, not comparable) | ❌ N/A | ✅ HeartRateVariabilitySdnn | ✅ [`HeartRateVariabilitySdnnDto`](src/Types.Health/Models/Metrics/HeartRateVariabilitySdnnDto.cs) |
+| **State of Mind** | ❌ N/A | ✅ StateOfMind (iOS 18+) | ✅ [`StateOfMindDto`](src/Types.Health/Models/Metrics/StateOfMindDto.cs) |
+| **Activity Rings** | ❌ N/A | ✅ ActivitySummary, which no app can write | ✅ [`ActivityRingsDto`](src/Types.Health/Models/Metrics/ActivityRingsDto.cs) |
+| **Workout Effort** | ❌ N/A | ✅ WorkoutEffortScore (iOS 18+) | ✅ [`WorkoutEffortDto`](src/Types.Health/Models/Metrics/WorkoutEffortDto.cs) |
 | **Blood Pressure** | ✅ BloodPressureRecord | ✅ Split into Systolic/Diastolic | 🚧 WIP (commented out) |
 
 A device can lack a type, because its platform never had it or because its Health Connect is too old for it. That is not

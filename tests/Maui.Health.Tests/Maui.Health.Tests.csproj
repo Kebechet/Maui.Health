@@ -33,6 +33,8 @@
 		<Compile Include="..\..\src\Maui.Health\Platforms\Android\Helpers\WorkoutRecordIds.cs" Link="Android\WorkoutRecordIds.cs" />
 		<!-- iOS-only folder, but the caller passes HealthKit's statuses in, so this file touches no HealthKit API. -->
 		<Compile Include="..\..\src\Maui.Health\Platforms\iOS\Helpers\HealthKitPermissions.cs" Link="iOS\HealthKitPermissions.cs" />
+		<!-- The same: which days the activity rings are read for. -->
+		<Compile Include="..\..\src\Maui.Health\Platforms\iOS\Helpers\ActivityRingDays.cs" Link="iOS\ActivityRingDays.cs" />
 		<!-- Shared by every platform and free of platform APIs. -->
 		<Compile Include="..\..\src\Maui.Health\Services\PermissionRequestGate.cs" Link="Services\PermissionRequestGate.cs" />
 		<Compile Include="..\..\src\Maui.Health\Services\PermissionStatuses.cs" Link="Services\PermissionStatuses.cs" />

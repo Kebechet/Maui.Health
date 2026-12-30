@@ -28,6 +28,11 @@ internal static class HealthDataTypeExtensions
             return HKCategoryType.Create(HKCategoryTypeIdentifier.SleepAnalysis);
         }
 
+        if (healthDataType == HealthDataType.StateOfMind && OperatingSystem.IsIOSVersionAtLeast(18))
+        {
+            return HKObjectType.StateOfMindType;
+        }
+
         var quantityTypeIdentifier = healthDataType.ToHKQuantityTypeIdentifierOrNull();
         if (quantityTypeIdentifier is null)
         {
@@ -75,6 +80,7 @@ internal static class HealthDataTypeExtensions
             HealthDataType.HeartRate => HKQuantityTypeIdentifier.HeartRate,
             //HealthDataType.HeartRateVariabilityRmssd => ,//not on iOS, which stores SDNN, a different statistic: https://developer.apple.com/documentation/healthkit/hkquantitytypeidentifier/heartratevariabilitysdnn
             HealthDataType.HeartRateVariabilitySdnn => HKQuantityTypeIdentifier.HeartRateVariabilitySdnn,
+            HealthDataType.WorkoutEffort when OperatingSystem.IsIOSVersionAtLeast(18) => HKQuantityTypeIdentifier.WorkoutEffortScore,
             HealthDataType.Height => HKQuantityTypeIdentifier.Height,
             HealthDataType.Hydration => HKQuantityTypeIdentifier.DietaryWater,
             //HealthDataType.IntermenstrualBleeding => ,//a category type on iOS: intermenstrualBleeding
